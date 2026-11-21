@@ -1,0 +1,41 @@
+{
+  "name": "chameleon",
+  "version": "0.1.0",
+  "description": "Chameleon \u2014 a different git identity for every folder",
+  "type": "module",
+  "author": "Giuseppe Aremare",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "dev": "tauri dev",
+    "dev:web": "vite",
+    "build": "npm run typecheck && tauri build",
+    "build:web": "vite build",
+    "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json",
+    "selftest": "tsx scripts/selftest.ts",
+    "apply-test": "tsx scripts/apply-test.ts",
+    "test:rust": "cd src-tauri && cargo test --lib",
+    "icon": "tsx scripts/make-icon.ts && tauri icon src-tauri/icons/source.png",
+    "shots": "tsx scripts/make-shots.ts"
+  },
+  "dependencies": {
+    "@boxicons/core": "^1.0.6",
+    "@tauri-apps/api": "^2.1.1",
+    "diff": "^5.2.0",
+    "framer-motion": "^14.14.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.1.0",
+    "@types/diff": "^5.2.1",
+    "@types/node": "^20.14.10",
+    "@types/react": "^18.3.3",
+    "@types/react-dom": "^18.3.0",
+    "@vitejs/plugin-react": "^4.3.1",
+    "tsx": "^4.16.2",
+    "typescript": "^5.5.3",
+    "vite": "^5.3.3"
+  }
+}

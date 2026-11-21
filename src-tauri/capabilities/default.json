@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Only the window itself. The app's own commands carry their allowlists in Rust, and no filesystem or shell plugin is enabled: there is no generic file or process access to grant.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}
