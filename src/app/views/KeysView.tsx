@@ -1,0 +1,392 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import { addVault, enabledVaults, readAgentToml, removeVault } from '@lib/agentToml'
+import { io } from '@lib/io'
+import { createSshKey, listVaults, writePublicKey } from '@lib/onepassword'
+import { paths } from '@lib/paths'
+import type { ImportedKey, Manifest } from '@shared/manifest'
+import type { AgentKey, DiskKey, OnePasswordState } from '@shared/types'
+import { Icon } from '../icons'
+import { Card, Field, Notice, Page, Rows } from '../ui'
+
+export function KeysView({
+  manifest,
+  agent,
+  disk,
+  onePassword,
+  onChange,
+  onRefresh
+}: {
+  manifest: Manifest
+  agent: AgentKey[]
+  disk: DiskKey[]
+  onePassword: OnePasswordState | undefined
+  onChange: (manifest: Manifest) => void
+  onRefresh: () => void
+}): ReactNode {
+  const [error, setError] = useState<string>()
+  const imported = new Set(manifest.keys.map((key) => key.fingerprint ?? key.label))
+  const available = agent.filter((key) => !imported.has(key.fingerprint))
+  const usedBy = (label: string): string[] =>
+    manifest.profiles.filter((profile) => profile.key === label).map((profile) => profile.id)
+
+  const importKey = async (key: AgentKey): Promise<void> => {
+    setError(undefined)
+    try {
+      const file = `id_${slug(key.comment)}.pub`
+      const path = await writePublicKey(file, `${key.type} ${key.blob}`, key.comment)
+      const entry: ImportedKey = {
+        label: key.comment,
+        source: '1password',
+        publicKeyFile: path,
+        fingerprint: key.fingerprint
+      }
+      onChange({ ...manifest, keys: [...manifest.keys, entry] })
+      onRefresh()
+    } catch (problem) {
+      setError((problem as Error).message)
+    }
+  }
+
+  return (
+    <Page
+      title="Keys"
+      lede="Only the keys you import appear elsewhere in the app. Everything else your agent happens to hold stays out of the way."
+    >
+      {error ? <Notice kind="fail">{error}</Notice> : null}
+
+      <Card title="Imported" icon="key" sub={`${manifest.keys.length} in use here`}>
+        {manifest.keys.length === 0 ? (
+          <p className="empty">Nothing imported yet — pick one below.</p>
+        ) : (
+          <Rows>
+            {manifest.keys.map((key) => {
+              const users = usedBy(key.label)
+              return (
+                <div className="row" key={key.label}>
+                  <Icon name="key" size={17} className="accent" />
+                  <div className="grow">
+                    <div>{key.label}</div>
+                    <div className="faint mono wrap">
+                      {key.fingerprint ?? key.publicKeyFile}
+                    </div>
+                  </div>
+                  <span className="chip">
+                    {key.source === '1password' ? '1Password' : 'on disk'}
+                  </span>
+                  {users.length > 0 ? (
+                    <span className="chip key">{users.join(', ')}</span>
+                  ) : (
+                    <span className="chip none">unused</span>
+                  )}
+                  <button
+                    className="btn ghost danger sm"
+                    disabled={users.length > 0}
+                    title={users.length > 0 ? `used by ${users.join(', ')}` : 'remove'}
+                    onClick={() =>
+                      onChange({
+                        ...manifest,
+                        keys: manifest.keys.filter((other) => other.label !== key.label)
+                      })
+                    }
+                  >
+                    <Icon name="trash" size={15} />
+                  </button>
+                </div>
+              )
+            })}
+          </Rows>
+        )}
+      </Card>
+
+      <Card
+        title="Available in your agent"
+        icon="download"
+        sub={`${available.length} not imported`}
+        action={
+          <button className="btn ghost sm" onClick={onRefresh}>
+            <Icon name="refresh" size={15} />
+            Refresh
+          </button>
+        }
+      >
+        {available.length === 0 ? (
+          <p className="empty">Everything the agent offers is already imported.</p>
+        ) : (
+          <Rows>
+            {available.map((key) => (
+              <div className="row" key={key.fingerprint}>
+                <Icon name="key" size={17} />
+                <div className="grow">
+                  <div>{key.comment}</div>
+                  <div className="faint mono wrap">
+                    {key.type} · {key.fingerprint}
+                  </div>
+                </div>
+                <button className="btn sm" onClick={() => void importKey(key)}>
+                  <Icon name="plus" size={15} />
+                  Import
+                </button>
+              </div>
+            ))}
+          </Rows>
+        )}
+      </Card>
+
+      <OnePassword state={onePassword} onCreated={onRefresh} />
+      <AgentVaults />
+      <DiskKeys disk={disk} />
+    </Page>
+  )
+}
+
+function OnePassword({
+  state,
+  onCreated
+}: {
+  state: OnePasswordState | undefined
+  onCreated: () => void
+}): ReactNode {
+  const [vaults, setVaults] = useState<string[]>()
+  const [busy, setBusy] = useState<string>()
+  const [error, setError] = useState<string>()
+  const [done, setDone] = useState<string>()
+  const [title, setTitle] = useState('')
+  const [vault, setVault] = useState('')
+  const [type, setType] = useState<'Ed25519' | 'RSA4096'>('Ed25519')
+
+  if (state === undefined) return null
+
+  if (!state.available) {
+    return (
+      <Notice>
+        <strong>1Password CLI unavailable</strong> ({state.reason}). {state.hint}
+        <div className="faint" style={{ marginTop: 3 }}>
+          Importing keys still works: that reads the SSH agent and needs no sign-in.
+        </div>
+      </Notice>
+    )
+  }
+
+  const guard = async (job: string, action: () => Promise<void>): Promise<void> => {
+    setBusy(job)
+    setError(undefined)
+    try {
+      await action()
+    } catch (problem) {
+      setError((problem as Error).message)
+    } finally {
+      setBusy(undefined)
+    }
+  }
+
+  return (
+    <Card
+      title="Create a key in 1Password"
+      icon="lock"
+      sub={state.account}
+      action={
+        <button
+          className="btn ghost sm"
+          disabled={busy !== undefined}
+          onClick={() => void guard('vaults', async () => setVaults(await listVaults()))}
+        >
+          {busy === 'vaults' ? 'Waiting…' : 'Load vaults'}
+        </button>
+      }
+    >
+      <div className="card-body">
+        <p className="faint" style={{ margin: '0 0 10px' }}>
+          The private half is generated inside 1Password and never touches this disk; only the
+          public half is written to ~/.ssh. The first action raises a Touch ID prompt and then
+          waits for you.
+        </p>
+
+        {error ? <Notice kind="fail">{error}</Notice> : null}
+        {done ? <Notice kind="ok">{done}</Notice> : null}
+
+        <Field label="Title">
+          <input
+            value={title}
+            placeholder="GitHub signing key"
+            onChange={(event) => setTitle(event.target.value)}
+          />
+        </Field>
+        <Field label="Vault">
+          <div className="inline">
+            {vaults ? (
+              <select value={vault} onChange={(event) => setVault(event.target.value)}>
+                <option value="">choose…</option>
+                {vaults.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                value={vault}
+                placeholder="Vault name"
+                onChange={(event) => setVault(event.target.value)}
+              />
+            )}
+            <select
+              value={type}
+              onChange={(event) => setType(event.target.value as 'Ed25519' | 'RSA4096')}
+            >
+              <option value="Ed25519">Ed25519</option>
+              <option value="RSA4096">RSA 4096</option>
+            </select>
+          </div>
+        </Field>
+
+        <button
+          className="btn primary"
+          style={{ marginTop: 10 }}
+          disabled={busy !== undefined || title.trim() === '' || vault.trim() === ''}
+          onClick={() =>
+            void guard('create', async () => {
+              const key = await createSshKey({ title: title.trim(), vault: vault.trim(), type })
+              setDone(
+                `Created “${key.title}” in ${key.vault}. Import it below, then register it on the account — GitHub keeps authentication and signing keys in separate lists.`
+              )
+              setTitle('')
+              onCreated()
+            })
+          }
+        >
+          {busy === 'create' ? 'Waiting for approval…' : 'Create key'}
+        </button>
+      </div>
+    </Card>
+  )
+}
+
+/** Which vaults the agent may serve. A key missing from the list is invisible. */
+function AgentVaults(): ReactNode {
+  const [content, setContent] = useState<string>()
+  const [pending, setPending] = useState<{ next: string; label: string }>()
+  const [error, setError] = useState<string>()
+  const [added, setAdded] = useState('')
+
+  useEffect(() => {
+    void readAgentToml().then(setContent, (problem: unknown) =>
+      setError((problem as Error).message)
+    )
+  }, [])
+
+  if (content === undefined) return null
+  const vaults = enabledVaults(content)
+
+  return (
+    <Card title="Vaults the agent serves" icon="shield" sub="~/.config/1Password/ssh/agent.toml">
+      <div className="card-body">
+        <div className="inline" style={{ flexWrap: 'wrap', marginBottom: 10 }}>
+          {vaults.length === 0 ? (
+            <span className="faint">
+              none listed — 1Password falls back to its default, usually Private only
+            </span>
+          ) : (
+            vaults.map((name) => (
+              <span className="chip" key={name}>
+                {name}
+                <button
+                  className="btn ghost sm"
+                  style={{ padding: 0 }}
+                  title="stop serving this vault"
+                  onClick={() => setPending({ next: removeVault(content, name), label: `remove “${name}”` })}
+                >
+                  <Icon name="x" size={13} />
+                </button>
+              </span>
+            ))
+          )}
+        </div>
+
+        <div className="inline">
+          <input
+            value={added}
+            placeholder="Vault name to enable"
+            onChange={(event) => setAdded(event.target.value)}
+          />
+          <button
+            className="btn sm"
+            disabled={added.trim() === '' || vaults.includes(added.trim())}
+            onClick={() => {
+              setPending({ next: addVault(content, added.trim()), label: `enable “${added.trim()}”` })
+              setAdded('')
+            }}
+          >
+            Add
+          </button>
+        </div>
+
+        {error ? <Notice kind="fail">{error}</Notice> : null}
+      </div>
+
+      {pending ? (
+        <>
+          <pre className="diff">{pending.next}</pre>
+          <div className="card-body toolbar">
+            <button
+              className="btn primary"
+              onClick={() =>
+                void io()
+                  .writeText(paths.agentToml, pending.next)
+                  .then(
+                    () => {
+                      setContent(pending.next)
+                      setPending(undefined)
+                    },
+                    (problem: unknown) => setError((problem as Error).message)
+                  )
+              }
+            >
+              Write agent.toml — {pending.label}
+            </button>
+            <button className="btn ghost" onClick={() => setPending(undefined)}>
+              Cancel
+            </button>
+          </div>
+        </>
+      ) : null}
+    </Card>
+  )
+}
+
+function DiskKeys({ disk }: { disk: DiskKey[] }): ReactNode {
+  const privates = disk.filter((key) => key.isPrivate)
+  if (privates.length === 0) {
+    return (
+      <Card title="On disk" icon="shield" sub="~/.ssh holds public keys only">
+        <div className="card-body faint">No private keys lying around.</div>
+      </Card>
+    )
+  }
+
+  return (
+    <Card title="Private keys on disk" icon="warn" sub={`${privates.length} found`}>
+      <Rows>
+        {privates.map((key) => (
+          <div className="row" key={key.path}>
+            <Icon name="warn" size={16} />
+            <span className="grow mono wrap">{key.path}</span>
+            {key.trackedInRepo ? <span className="chip fail">tracked by git</span> : null}
+          </div>
+        ))}
+      </Rows>
+      <div className="card-body faint">
+        Import them into 1Password and delete the files. Deleting a private key locally does not
+        revoke it: if it is still registered on the server it stays a valid credential.
+      </div>
+    </Card>
+  )
+}
+
+function slug(value: string): string {
+  return (
+    value
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '') || 'key'
+  )
+}
