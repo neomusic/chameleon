@@ -54,7 +54,12 @@ const dock = (active: string): string => {
     .join('')}</nav></div>`
 }
 
-const page = (body: string, active: string): string => `<!doctype html>
+/**
+ * The window, with its own toolbar. The traffic lights are drawn here rather
+ * than by the system, at the position `trafficLightPosition` puts them: 12pt
+ * circles on a 20pt pitch, centred on the toolbar.
+ */
+const page = (body: string, active: string, title: string, action: string): string => `<!doctype html>
 <html><head><meta charset="utf-8"><style>
 ${css}
 html,body{margin:0;padding:0;width:${CANVAS}px;height:${CANVAS}px}
@@ -62,21 +67,22 @@ html,body{margin:0;padding:0;width:${CANVAS}px;height:${CANVAS}px}
   display:flex;align-items:center;justify-content:center}
 .shot{width:${WINDOW.width}px;height:${WINDOW.height}px;border-radius:14px;overflow:hidden;position:relative;
   background:var(--surface-0);box-shadow:0 36px 80px -18px #000000d9,0 0 0 1px #ffffff1a}
-.chrome{position:absolute;top:0;left:0;right:0;height:32px;display:flex;align-items:center;gap:7px;padding:0 13px;z-index:30}
-.chrome i{width:11px;height:11px;border-radius:50%;display:block}
-.shot main{width:100%;height:100%;padding:40px 30px 0;overflow:hidden}
+.shot .titlebar{position:absolute}
+.lights{position:absolute;left:14px;top:calc(var(--titlebar) / 2 - 6px);display:flex;gap:8px}
+.lights i{width:12px;height:12px;border-radius:50%;display:block}
+.shot main{width:100%;height:100%;overflow:hidden}
 .dock-wrap{position:absolute}
 </style>
 </head>
 <body><div class="canvas"><div class="shot">
-  <div class="chrome"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i></div>
+  <header class="titlebar lifted">
+    <span class="lights"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i></span>
+    <h1 class="titlebar-title">${title}</h1>
+    <div class="toolbar">${action}</div>
+  </header>
   <main>${body}</main>
   ${dock(active)}
 </div></div></body></html>`
-
-const head = (title: string, lede: string, action?: string): string => `
-<header class="page-head"><div><h1>${title}</h1><p>${lede}</p></div>
-${action ? `<div class="spacer">${action}</div>` : ''}</header>`
 
 const rule = (
   folder: string,
@@ -97,14 +103,12 @@ const rule = (
   <button class="btn ghost sm">${icon('bx-trash', 15)}</button>
 </div></section>`
 
-const SHOTS: Record<string, { active: string; body: string }> = {
+const SHOTS: Record<string, { active: string; title: string; action: string; body: string }> = {
   folders: {
     active: 'folders',
-    body: `${head(
-      'Folders',
-      'Each folder decides who you are when you commit inside it — name, email and SSH key. Rules are recursive and the last matching one wins.',
-      `<button class="btn accent">${icon('bx-plus', 15)}Add folder</button>`
-    )}
+    title: 'Folders',
+    action: `<button class="btn accent">${icon('bx-plus', 15)}Add folder</button>`,
+    body: `
     <section class="card"><header class="card-head">${icon('bx-cog', 16)}<h2>Everywhere else</h2><span class="sub">folders no rule covers</span></header>
       <div class="card-body"><div class="field">
         <div class="field-label label">Behaviour</div>
@@ -115,7 +119,7 @@ const SHOTS: Record<string, { active: string; body: string }> = {
         </div>
       </div></div>
     </section>
-    <p class="eyebrow">Rules · 4</p>
+    <p class="eyebrow">Rules · 4 · last match wins</p>
     ${rule('~', 'Mara Bellini · mara@bellini.dev', 'Personal — GitHub', 'ok', 'everything else')}
     ${rule('~/dev/acme/', 'Mara Bellini · m.bellini@acme.io', 'Acme — GitLab', 'ok')}
     ${rule('~/dev/acme/legacy/', 'Mara Bellini · m.bellini@acme.io', 'Acme — legacy', 'warn')}
@@ -124,10 +128,9 @@ const SHOTS: Record<string, { active: string; body: string }> = {
 
   keys: {
     active: 'keys',
-    body: `${head(
-      'Keys',
-      'Only the keys you import appear elsewhere in the app. Everything else your agent happens to hold stays out of the way.'
-    )}
+    title: 'Keys',
+    action: '',
+    body: `
     <section class="card"><header class="card-head">${icon('bx-key', 16)}<h2>Imported</h2><span class="sub">3 in use here</span></header>
       <div class="rows">
         ${[
@@ -166,11 +169,9 @@ const SHOTS: Record<string, { active: string; body: string }> = {
 
   doctor: {
     active: 'shield',
-    body: `${head(
-      'Doctor',
-      "Every check replaces something you would otherwise have to remember and type. Two of them cannot be seen locally at all.",
-      `<button class="btn">${icon('bx-refresh-ccw-alt', 15)}Run checks</button>`
-    )}
+    title: 'Doctor',
+    action: `<button class="btn">${icon('bx-refresh-ccw-alt', 15)}Run checks</button>`,
+    body: `
     <section class="card"><header class="card-head">${icon('bx-check-shield', 16)}<h2>Failing</h2><span class="sub">wrong right now</span></header>
       <div class="rows">
         <div class="row top"><span class="chip fail">${icon('bx-alert-circle', 13)}</span>
@@ -203,11 +204,9 @@ const SHOTS: Record<string, { active: string; body: string }> = {
 
   changes: {
     active: 'changes',
-    body: `${head(
-      'Changes',
-      'What writing your settings back would do. Files you share with the app are only touched between their markers.',
-      `<button class="btn accent">${icon('bx-check', 15)}Apply</button>`
-    )}
+    title: 'Changes',
+    action: `<button class="btn accent">${icon('bx-check', 15)}Apply</button>`,
+    body: `
     <section class="card"><header class="card-head">${icon('bx-pencil', 16)}<h2>Files</h2><span class="sub">4 of 7</span></header>
       <details class="file" open><summary>${icon('bx-pencil', 15)}
         <span class="mono grow">~/.ssh/config</span>
@@ -251,7 +250,7 @@ mkdirSync('docs', { recursive: true })
 
 for (const [name, shot] of Object.entries(SHOTS)) {
   const html = join(work, `${name}.html`)
-  writeFileSync(html, page(shot.body, shot.active))
+  writeFileSync(html, page(shot.body, shot.active, shot.title, shot.action))
   execFileSync('qlmanage', ['-t', '-s', String(OUTPUT), '-o', work, html], { stdio: 'ignore' })
 
   // Geometry is known now, so the backdrop can be trimmed to a tidy frame.
