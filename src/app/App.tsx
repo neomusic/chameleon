@@ -20,7 +20,7 @@ import { Dock, type DockEntry } from './Dock'
 import { Notice, ToolbarSlot } from './ui'
 import { ChangesView } from './views/ChangesView'
 import { DoctorView } from './views/DoctorView'
-import { FoldersView } from './views/FoldersView'
+import { FoldersView, type EditingState } from './views/FoldersView'
 import { KeysView } from './views/KeysView'
 import { ReposView } from './views/ReposView'
 
@@ -40,6 +40,24 @@ export function App(): ReactNode {
   // fills it in, and the views' buttons portal into it on the next render.
   const [slot, setSlot] = useState<HTMLElement | null>(null)
   const [lifted, setLifted] = useState(false)
+  // The rule open in Folders' editor. This lives here rather than inside
+  // FoldersView because changing tabs unmounts the view entirely — a draft
+  // held in local state would simply vanish on the way to another tab and
+  // back, with no warning. Keeping it here means it survives the trip.
+  const [editing, setEditing] = useState<EditingState>()
+  // A one-shot message for the live region below, for outcomes that happen
+  // inside a view (an undo offer, a restore's confirm step) and would
+  // otherwise be entirely invisible to a screen reader — nothing about them
+  // moves focus or changes a heading. Cleared a few seconds after it's set,
+  // guarded so a newer message that arrived in the meantime isn't clobbered
+  // by the older message's own cleanup.
+  const [note, setNote] = useState<string>()
+  const announce = useCallback((message: string) => {
+    setNote(message)
+    window.setTimeout(() => {
+      setNote((current) => (current === message ? undefined : current))
+    }, 4000)
+  }, [])
   // The dock floats over the page rather than beside it, so whenever it
   // would be sitting on top of something the page needs clicked, it has to
   // get out of the way. The decision itself — scroll, resize, focus, and the
@@ -61,6 +79,17 @@ export function App(): ReactNode {
   const [removeOrphans, setRemoveOrphans] = useState(false)
   const [fatal, setFatal] = useState<string>()
   const [busy, setBusy] = useState<Record<string, boolean>>({})
+
+  // A note is only ever about to happen — "confirm this" — or just happened
+  // — "removed that" — so once whatever it was about is actually resolved,
+  // it has nothing left to say and has to get out of the way immediately
+  // rather than wait out its own timer. Without this, confirming a restore
+  // and having it fail on the spot would sit behind "confirm restoring…"
+  // in the one place a screen reader hears from for up to four seconds —
+  // exactly the failure it was supposed to help surface sooner.
+  useEffect(() => {
+    setNote(undefined)
+  }, [fatal, applyError, scanError, outcome])
 
   const mark = (key: string, value: boolean): void =>
     setBusy((current) => ({ ...current, [key]: value }))
@@ -173,26 +202,42 @@ export function App(): ReactNode {
   // one; errors take priority over the quiet success case for the same
   // reason. Nothing here invents new state — it is all state this component
   // already tracks for the visual UI, just also handed to one live region.
+  //
+  // `note` slots in right after busy: it is set by a view in direct response
+  // to something the user just clicked (removed a rule, asked to undo,
+  // opened a restore's confirm step), so it is always more current than a
+  // leftover fatal/apply/scan error or outcome from some earlier action —
+  // but a genuinely in-progress operation still wins, since that's the one
+  // thing actually happening right now.
   const announcement = busy['scan']
     ? 'Scanning repositories…'
     : busy['doctor']
       ? 'Running diagnostics…'
       : busy['apply']
         ? 'Writing changes…'
-        : fatal
-          ? `Failed to load: ${fatal}`
-          : applyError
-            ? `Apply failed: ${applyError}`
-            : scanError
-              ? `Scan failed: ${scanError}`
-              : outcome
-                ? `Wrote ${outcome.written.length} file${outcome.written.length === 1 ? '' : 's'}${
-                    outcome.removed.length > 0 ? `, removed ${outcome.removed.length}` : ''
-                  }.`
-                : ''
+        : note
+          ? note
+          : fatal
+            ? `Failed to load: ${fatal}`
+            : applyError
+              ? `Apply failed: ${applyError}`
+              : scanError
+                ? `Scan failed: ${scanError}`
+                : outcome
+                  ? `Wrote ${outcome.written.length} file${outcome.written.length === 1 ? '' : 's'}${
+                      outcome.removed.length > 0 ? `, removed ${outcome.removed.length}` : ''
+                    }.`
+                  : ''
 
   const changed = plan?.files.filter((file) => file.changed).length ?? 0
   const failing = checks.filter((check) => check.status === 'fail').length
+
+  // Mirrors the disabled condition on ChangesView's own Apply button exactly
+  // — duplicated rather than threaded through as a prop, because this is the
+  // one place outside that view that needs to know it, to decide whether ⌘↩
+  // is allowed to fire a write. Apply is never triggered from a screen other
+  // than Changes, no matter what the keyboard says.
+  const applyDisabled = (busy['apply'] ?? false) || changed === 0 || (plan?.blockers.length ?? 0) > 0
 
   const badge = (id: Tab): DockEntry['badge'] => {
     if (id === 'repos' && scan && scan.rows.length > 0) return { value: scan.rows.length }
@@ -212,6 +257,51 @@ export function App(): ReactNode {
   const handleScroll = (event: UIEvent<HTMLElement>): void => {
     setLifted(event.currentTarget.scrollTop > 1)
   }
+
+  // The only keyboard shortcuts in the app, all in one listener rather than
+  // scattered across views, since every one of them is about the shell —
+  // which tab is showing, what the open editor is doing — rather than
+  // anything a view owns. A macOS-only app can lean on metaKey without
+  // worrying about Windows/Linux users who'd expect Ctrl instead.
+  //
+  // Typing is the one thing allowed to swallow all but Escape: ⌘1 firing
+  // while someone is midway through typing "15" into a port field would be
+  // absurd, but Escape backing out of whatever they're typing is exactly
+  // what it's for everywhere else on the platform, so it has to work from
+  // inside a field too.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        if (editing === undefined) return
+        event.preventDefault()
+        setEditing(undefined)
+        return
+      }
+
+      const target = event.target
+      const typing =
+        target instanceof HTMLElement &&
+        ['input', 'select', 'textarea'].includes(target.tagName.toLowerCase())
+      if (typing) return
+
+      if (event.metaKey && event.key >= '1' && event.key <= '5') {
+        const destination = NAV[Number(event.key) - 1]
+        if (!destination) return
+        event.preventDefault()
+        setTab(destination.id)
+        return
+      }
+
+      if (event.metaKey && event.key === 'Enter') {
+        if (tab !== 'changes' || applyDisabled) return
+        event.preventDefault()
+        void apply()
+      }
+    }
+
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [editing, tab, applyDisabled, apply])
 
   return (
     <>
@@ -243,6 +333,9 @@ export function App(): ReactNode {
               notes={notes}
               validate={(candidate) => validateManifest(candidate).errors}
               onChange={setManifest}
+              editing={editing}
+              onEditingChange={setEditing}
+              onAnnounce={announce}
             />
           ) : tab === 'keys' ? (
             <KeysView
@@ -252,6 +345,7 @@ export function App(): ReactNode {
               onePassword={onePassword}
               onChange={setManifest}
               onRefresh={() => void refreshKeys()}
+              onAnnounce={announce}
             />
           ) : tab === 'repos' ? (
             <ReposView
@@ -277,6 +371,7 @@ export function App(): ReactNode {
               onToggleOrphans={setRemoveOrphans}
               onApply={() => void apply()}
               onRestore={(id) => void restore(id)}
+              onAnnounce={announce}
             />
           )}
         </ToolbarSlot.Provider>

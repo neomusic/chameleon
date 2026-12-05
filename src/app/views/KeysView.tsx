@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { addVault, enabledVaults, readAgentToml, removeVault } from '@lib/agentToml'
 import { io } from '@lib/io'
 import { createSshKey, listVaults, writePublicKey } from '@lib/onepassword'
@@ -8,13 +8,28 @@ import type { AgentKey, DiskKey, OnePasswordState } from '@shared/types'
 import { Icon } from '../icons'
 import { Card, Field, Notice, Rows } from '../ui'
 
+/**
+ * A key removed a moment ago, kept around only long enough to be undone.
+ * `index` is where it lived in `manifest.keys`, so Undo puts it back in the
+ * same spot rather than at the end of the list.
+ */
+interface PendingDelete {
+  id: number
+  key: ImportedKey
+  index: number
+}
+
+/** How long a removed key stays undoable — mirrors FoldersView's rule undo. */
+const UNDO_WINDOW_MS = 8000
+
 export function KeysView({
   manifest,
   agent,
   disk,
   onePassword,
   onChange,
-  onRefresh
+  onRefresh,
+  onAnnounce
 }: {
   manifest: Manifest
   agent: AgentKey[]
@@ -22,12 +37,47 @@ export function KeysView({
   onePassword: OnePasswordState | undefined
   onChange: (manifest: Manifest) => void
   onRefresh: () => void
+  onAnnounce: (message: string) => void
 }): ReactNode {
   const [error, setError] = useState<string>()
   const imported = new Set(manifest.keys.map((key) => key.fingerprint ?? key.label))
   const available = agent.filter((key) => !imported.has(key.fingerprint))
   const usedBy = (label: string): string[] =>
     manifest.profiles.filter((profile) => profile.key === label).map((profile) => profile.id)
+
+  // Deleting an imported key is only ever offered while it's unused (the
+  // trash button below is disabled otherwise), so there is no manifest
+  // consistency to protect here the way FoldersView has to for an open
+  // editor — removal and undo are just the list, plus where each entry sat.
+  const [pendingDeletes, setPendingDeletes] = useState<PendingDelete[]>([])
+  const nextDeleteId = useRef(0)
+  const deleteTimers = useRef(new Map<number, ReturnType<typeof setTimeout>>())
+
+  const removeKey = (key: ImportedKey): void => {
+    const index = manifest.keys.findIndex((other) => other.label === key.label)
+    if (index === -1) return
+    const id = nextDeleteId.current++
+    onChange({ ...manifest, keys: manifest.keys.filter((other) => other.label !== key.label) })
+    setPendingDeletes((current) => [...current, { id, key, index }])
+    const timer = setTimeout(() => {
+      setPendingDeletes((current) => current.filter((pending) => pending.id !== id))
+    }, UNDO_WINDOW_MS)
+    deleteTimers.current.set(id, timer)
+    onAnnounce(`Removed ${key.label}. Undo is available for a few seconds.`)
+  }
+
+  const undoDelete = (id: number): void => {
+    const entry = pendingDeletes.find((pending) => pending.id === id)
+    if (!entry) return
+    const timer = deleteTimers.current.get(id)
+    if (timer) clearTimeout(timer)
+    deleteTimers.current.delete(id)
+    setPendingDeletes((current) => current.filter((pending) => pending.id !== id))
+    const keys = [...manifest.keys]
+    keys.splice(Math.min(entry.index, keys.length), 0, entry.key)
+    onChange({ ...manifest, keys })
+    onAnnounce(`Restored ${entry.key.label}.`)
+  }
 
   const importKey = async (key: AgentKey): Promise<void> => {
     setError(undefined)
@@ -50,6 +100,20 @@ export function KeysView({
   return (
     <>
       {error ? <Notice kind="fail">{error}</Notice> : null}
+
+      {pendingDeletes.map((entry) => (
+        <Notice key={entry.id}>
+          <div className="inline" style={{ justifyContent: 'space-between', width: '100%' }}>
+            <span>
+              Removed <span className="mono">{entry.key.label}</span>.
+            </span>
+            <button className="btn sm" onClick={() => undoDelete(entry.id)}>
+              <Icon name="refresh" size={14} />
+              Undo
+            </button>
+          </div>
+        </Notice>
+      ))}
 
       <Card title="Imported" icon="key" sub={`${manifest.keys.length} in use here`}>
         {manifest.keys.length === 0 ? (
@@ -79,12 +143,7 @@ export function KeysView({
                     className="btn ghost danger sm"
                     disabled={users.length > 0}
                     title={users.length > 0 ? `used by ${users.join(', ')}` : 'remove'}
-                    onClick={() =>
-                      onChange({
-                        ...manifest,
-                        keys: manifest.keys.filter((other) => other.label !== key.label)
-                      })
-                    }
+                    onClick={() => removeKey(key)}
                   >
                     <Icon name="trash" size={15} />
                   </button>

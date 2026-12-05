@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import {
   defaultProfile,
   findKey,
@@ -13,22 +13,65 @@ import { Icon } from '../icons'
 import { Card, Field, Notice, Segmented, Status, Toolbar } from '../ui'
 import { FolderEditor } from './FolderEditor'
 
+/**
+ * The rule currently open in the editor. This used to be local state here,
+ * which meant switching tabs — App.tsx unmounts this whole view rather than
+ * hiding it — threw an in-progress draft away with no warning. It now lives
+ * in App and is simply handed down, so a trip to another tab and back finds
+ * the draft exactly as it was left. `index` is -1 for a new rule that has
+ * not been added to the manifest yet.
+ */
+export interface EditingState {
+  index: number
+  draft: Profile
+}
+
+/**
+ * A rule removed a moment ago, kept around only long enough to be undone.
+ * `index` is where it lived in `manifest.profiles`, so Undo can splice it
+ * back into that exact spot instead of tacking it onto the end, which would
+ * quietly reorder every rule below it on top of the mistake being fixed.
+ */
+interface PendingDelete {
+  id: number
+  profile: Profile
+  index: number
+}
+
+/** How long a removed rule stays undoable. Long enough to notice and react
+ * to, short enough that the list doesn't accumulate stale offers forever. */
+const UNDO_WINDOW_MS = 8000
+
 export function FoldersView({
   manifest,
   checks,
   notes,
   validate,
-  onChange
+  onChange,
+  editing,
+  onEditingChange,
+  onAnnounce
 }: {
   manifest: Manifest
   checks: Check[]
   notes: string[]
   validate: (manifest: Manifest) => string[]
   onChange: (manifest: Manifest) => void
+  editing: EditingState | undefined
+  onEditingChange: (editing: EditingState | undefined) => void
+  onAnnounce: (message: string) => void
 }): ReactNode {
-  const [editing, setEditing] = useState<{ index: number; draft: Profile }>()
   const rules = folderRules(manifest)
   const fallback = defaultProfile(manifest)
+
+  // One entry per rule that's been removed and not yet either confirmed gone
+  // (its timer ran out) or brought back (Undo). An array rather than a
+  // single slot: with room for only one, deleting a second rule before the
+  // first one's timer finished would silently throw away the first one's
+  // only way back.
+  const [pendingDeletes, setPendingDeletes] = useState<PendingDelete[]>([])
+  const nextDeleteId = useRef(0)
+  const deleteTimers = useRef(new Map<number, ReturnType<typeof setTimeout>>())
 
   const commit = (): void => {
     if (!editing) return
@@ -36,7 +79,7 @@ export function FoldersView({
     if (editing.index === -1) profiles.push(editing.draft)
     else profiles[editing.index] = editing.draft
     onChange({ ...manifest, profiles })
-    setEditing(undefined)
+    onEditingChange(undefined)
   }
 
   const candidate = editing
@@ -58,12 +101,66 @@ export function FoldersView({
     onChange({ ...manifest, profiles })
   }
 
+  // Removing a rule is immediate, with no "are you sure" — Undo is what
+  // makes that safe, not a dialog. The rule leaves the manifest right away,
+  // so the list below reflects the removal instantly, and a record of where
+  // it sat is parked in pendingDeletes in case the click was a mistake.
+  const removeRule = (index: number): void => {
+    const profile = manifest.profiles[index]
+    if (!profile) return
+    const id = nextDeleteId.current++
+    onChange({ ...manifest, profiles: manifest.profiles.filter((_u, at) => at !== index) })
+
+    // The editor tracks a profile by its index into manifest.profiles.
+    // Removing a row earlier in the list shifts every later index down by
+    // one; without correcting for that, an editor left open on some other
+    // rule would silently start showing — and saving over — whatever rule
+    // happened to slide into the gap. Closing it outright is simplest and
+    // safest for the row actually being removed.
+    if (editing) {
+      if (editing.index === index) onEditingChange(undefined)
+      else if (editing.index > index) onEditingChange({ ...editing, index: editing.index - 1 })
+    }
+
+    setPendingDeletes((current) => [...current, { id, profile, index }])
+    const timer = setTimeout(() => {
+      setPendingDeletes((current) => current.filter((pending) => pending.id !== id))
+    }, UNDO_WINDOW_MS)
+    deleteTimers.current.set(id, timer)
+    onAnnounce(
+      `Removed the rule for ${profile.folders[0] ?? profile.id}. Undo is available for a few seconds.`
+    )
+  }
+
+  const undoDelete = (id: number): void => {
+    const entry = pendingDeletes.find((pending) => pending.id === id)
+    if (!entry) return
+    const timer = deleteTimers.current.get(id)
+    if (timer) clearTimeout(timer)
+    deleteTimers.current.delete(id)
+    setPendingDeletes((current) => current.filter((pending) => pending.id !== id))
+
+    const profiles = [...manifest.profiles]
+    profiles.splice(Math.min(entry.index, profiles.length), 0, entry.profile)
+    onChange({ ...manifest, profiles })
+
+    // Inverse of the shift removeRule applied: re-inserting at entry.index
+    // pushes whatever is currently at or after that position one slot later,
+    // so an open editor sitting at or past it has to move with it to keep
+    // pointing at the same rule.
+    if (editing && editing.index >= entry.index) {
+      onEditingChange({ ...editing, index: editing.index + 1 })
+    }
+
+    onAnnounce(`Restored the rule for ${entry.profile.folders[0] ?? entry.profile.id}.`)
+  }
+
   return (
     <>
       <Toolbar>
         <button
           className="btn accent"
-          onClick={() => setEditing({ index: -1, draft: blankProfile(manifest) })}
+          onClick={() => onEditingChange({ index: -1, draft: blankProfile(manifest) })}
         >
           <Icon name="plus" size={15} />
           Add folder
@@ -81,6 +178,21 @@ export function FoldersView({
         </Notice>
       ) : null}
 
+      {pendingDeletes.map((entry) => (
+        <Notice key={entry.id}>
+          <div className="inline" style={{ justifyContent: 'space-between', width: '100%' }}>
+            <span>
+              Removed the rule for{' '}
+              <span className="mono">{entry.profile.folders[0] ?? entry.profile.id}</span>.
+            </span>
+            <button className="btn sm" onClick={() => undoDelete(entry.id)}>
+              <Icon name="refresh" size={14} />
+              Undo
+            </button>
+          </div>
+        </Notice>
+      ))}
+
       <Fallback manifest={manifest} fallback={fallback} onChange={onChange} />
 
       <p className="eyebrow">
@@ -93,9 +205,9 @@ export function FoldersView({
             draft={editing.draft}
             manifest={manifest}
             errors={validate(candidate)}
-            onChange={(draft) => setEditing({ ...editing, draft })}
+            onChange={(draft) => onEditingChange({ ...editing, draft })}
             onSave={commit}
-            onCancel={() => setEditing(undefined)}
+            onCancel={() => onEditingChange(undefined)}
           />
         </Card>
       ) : null}
@@ -162,7 +274,7 @@ export function FoldersView({
                 title="Edit this rule"
                 aria-label="Edit this rule"
                 onClick={() =>
-                  setEditing(
+                  onEditingChange(
                     open
                       ? undefined
                       : { index: rule.profileIndex, draft: { ...rule.profile } }
@@ -175,12 +287,7 @@ export function FoldersView({
                 className="btn ghost danger sm row-action"
                 title="Remove this rule"
                 aria-label="Remove this rule"
-                onClick={() =>
-                  onChange({
-                    ...manifest,
-                    profiles: manifest.profiles.filter((_u, at) => at !== rule.profileIndex)
-                  })
-                }
+                onClick={() => removeRule(rule.profileIndex)}
               >
                 <Icon name="trash" size={15} />
               </button>
@@ -191,9 +298,9 @@ export function FoldersView({
                 draft={editing.draft}
                 manifest={manifest}
                 errors={validate(candidate)}
-                onChange={(draft) => setEditing({ ...editing, draft })}
+                onChange={(draft) => onEditingChange({ ...editing, draft })}
                 onSave={commit}
-                onCancel={() => setEditing(undefined)}
+                onCancel={() => onEditingChange(undefined)}
               />
             ) : (
               own

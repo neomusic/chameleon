@@ -67,7 +67,21 @@ export function ReposView({
         </button>
       </Toolbar>
 
-      {error ? <Notice kind="fail">{error}</Notice> : null}
+      {error ? (
+        <Notice kind="fail">
+          {/* The likely cause is that the git-identity CLI isn't installed —
+              the message above already names the path — but the only way
+              to try again was finding the toolbar's Rescan button. Putting
+              a retry right next to the failure it explains saves that hunt. */}
+          <div className="inline" style={{ justifyContent: 'space-between', width: '100%' }}>
+            <span>{error}</span>
+            <button className="btn sm" onClick={onRescan} disabled={busy}>
+              <Icon name="refresh" size={15} />
+              {busy ? 'Scanning…' : 'Try again'}
+            </button>
+          </div>
+        </Notice>
+      ) : null}
       {applyError ? <Notice kind="fail">{applyError}</Notice> : null}
       {outcome ? (
         <Notice kind="ok">

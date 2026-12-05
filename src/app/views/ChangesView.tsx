@@ -1,4 +1,4 @@
-import { type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { ApplyOutcome, BackupIndex, GeneratePlan } from '@shared/types'
 import { Icon } from '../icons'
 import { Card, Diff, Empty, Notice, Rows, short, Switch, Toolbar } from '../ui'
@@ -12,7 +12,8 @@ export function ChangesView({
   removeOrphans,
   onToggleOrphans,
   onApply,
-  onRestore
+  onRestore,
+  onAnnounce
 }: {
   plan: GeneratePlan | undefined
   backups: BackupIndex[]
@@ -23,8 +24,24 @@ export function ChangesView({
   onToggleOrphans: (value: boolean) => void
   onApply: () => void
   onRestore: (id: string) => void
+  onAnnounce: (message: string) => void
 }): ReactNode {
   const changed = plan?.files.filter((file) => file.changed) ?? []
+
+  // Which backup, if any, is mid-confirmation. One click on a backup's
+  // "Restore" only opens this; a second, separate click on the button that
+  // appears below actually calls onRestore. One click rewriting the four
+  // live files this app manages is exactly the kind of action that needs a
+  // second look before it happens, unlike a rule or a key, which Undo can
+  // cheaply reverse after the fact.
+  const [pendingRestoreId, setPendingRestoreId] = useState<string>()
+
+  const confirmRestore = (backup: BackupIndex): void => {
+    setPendingRestoreId(backup.id)
+    onAnnounce(
+      `Confirm restoring the backup from ${new Date(backup.when).toLocaleString()}. This rewrites ${backup.entries.length} file(s). Restore to continue, or Cancel.`
+    )
+  }
 
   return (
     <>
@@ -111,25 +128,71 @@ export function ChangesView({
       {backups.length > 0 ? (
         <Card title="Backups" icon="history" sub="newest first">
           <Rows>
-            {backups.map((backup) => (
-              <div className="row" key={backup.id}>
-                <Icon name="history" size={16} />
-                <div className="grow">
-                  <div>
-                    {new Date(backup.when).toLocaleString(undefined, {
-                      dateStyle: 'medium',
-                      timeStyle: 'short'
-                    })}{' '}
-                    · {backup.entries.length} file(s)
+            {backups.map((backup) => {
+              const confirming = pendingRestoreId === backup.id
+              return (
+                <div key={backup.id}>
+                  <div className="row">
+                    <Icon name="history" size={16} />
+                    <div className="grow">
+                      <div>
+                        {new Date(backup.when).toLocaleString(undefined, {
+                          dateStyle: 'medium',
+                          timeStyle: 'short'
+                        })}{' '}
+                        · {backup.entries.length} file(s)
+                      </div>
+                      <div className="faint mono">{backup.id}</div>
+                    </div>
+                    <button
+                      className="btn sm"
+                      disabled={applying}
+                      onClick={() => confirmRestore(backup)}
+                    >
+                      <Icon name="refresh" size={15} />
+                      Restore
+                    </button>
                   </div>
-                  <div className="faint mono">{backup.id}</div>
+
+                  {confirming ? (
+                    <div className="card-body">
+                      <p className="faint" style={{ marginTop: 0 }}>
+                        Rewrites these files with what this backup captured, in place of what's
+                        there now:
+                      </p>
+                      <div className="mono dim" style={{ marginBottom: 10 }}>
+                        {backup.entries
+                          .map(
+                            (entry) =>
+                              short(entry.path) +
+                              (entry.existed ? '' : ' (did not exist — will be deleted again)')
+                          )
+                          .join('\n')}
+                      </div>
+                      <div className="toolbar">
+                        <button
+                          className="btn primary"
+                          disabled={applying}
+                          onClick={() => {
+                            setPendingRestoreId(undefined)
+                            onRestore(backup.id)
+                          }}
+                        >
+                          <Icon name="check" size={15} />
+                          Restore — overwrite {backup.entries.length} file(s)
+                        </button>
+                        <button
+                          className="btn ghost"
+                          onClick={() => setPendingRestoreId(undefined)}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
                 </div>
-                <button className="btn sm" disabled={applying} onClick={() => onRestore(backup.id)}>
-                  <Icon name="refresh" size={15} />
-                  Restore
-                </button>
-              </div>
-            ))}
+              )
+            })}
           </Rows>
         </Card>
       ) : null}
