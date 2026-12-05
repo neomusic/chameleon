@@ -1,5 +1,5 @@
 /**
- * Turns new_logo.svg into the app icon.
+ * Turns new_logo.svg into the app icon, and into the mark the README shows.
  *
  * Two things have to happen first. The exported file carries a C2PA metadata
  * blob that is larger than the artwork itself, and its canvas is wider than it
@@ -12,6 +12,10 @@
  * landscape around a square viewBox, so the artwork was letterboxed and the
  * icon shipped with a white band through it. Here a missing <svg> or viewBox
  * is an error, not a no-op.
+ *
+ * The icon itself is left square: macOS rounds it with its own mask, and
+ * rounding it here too would round it twice. The README has no such mask, so
+ * that copy is cut to the same shape by hand.
  *
  *   npm run icon
  */
@@ -47,6 +51,21 @@ const resized = open
 const svgText = clean.replace(open, resized)
 
 writeFileSync('src/app/logo.svg', svgText)
+
+/**
+ * The same mark with the corners cut, for anywhere the system is not going to
+ * do it for us. The radius is the one macOS uses, 22.37% of the side, so the
+ * README and the Dock show the same shape.
+ */
+const rounded = svgText.replace(
+  resized,
+  `${resized}<defs><clipPath id="logo-rounded"><rect x="${x + (width - side) / 2}" y="${
+    y + (height - side) / 2
+  }" width="${side}" height="${side}" rx="${(side * 0.2237).toFixed(2)}"/></clipPath></defs>` +
+    '<g clip-path="url(#logo-rounded)">'
+)
+
+writeFileSync('docs/logo.svg', rounded.replace(/<\/svg>\s*$/, '</g></svg>'))
 
 const work = mkdtempSync(join(tmpdir(), 'chameleon-icon-'))
 const svg = join(work, 'logo.svg')
