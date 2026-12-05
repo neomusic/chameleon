@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode, type UIEvent } from 'react'
 import { applyPlan, listBackups, planFiles, restoreBackup } from '@lib/apply'
 import { scanRepos } from '@lib/cli'
 import { runChecks } from '@lib/diagnostics'
@@ -40,6 +40,12 @@ export function App(): ReactNode {
   // fills it in, and the views' buttons portal into it on the next render.
   const [slot, setSlot] = useState<HTMLElement | null>(null)
   const [lifted, setLifted] = useState(false)
+  // The dock floats over the page rather than beside it, so whenever it
+  // would be sitting on top of something the page needs clicked, it has to
+  // get out of the way. The decision itself — scroll, resize, focus, and the
+  // page's own content all feeding one live re-evaluation — lives in Dock
+  // itself; this is just the handle onto the page it measures against.
+  const mainRef = useRef<HTMLElement | null>(null)
   const [manifest, setManifest] = useState<Manifest>()
   const [notes, setNotes] = useState<string[]>([])
   const [plan, setPlan] = useState<GeneratePlan>()
@@ -172,6 +178,13 @@ export function App(): ReactNode {
     return { id: item.id, label: item.label, icon: item.icon, ...(count ? { badge: count } : {}) }
   })
 
+  // The titlebar's hairline is the only thing this still needs to decide;
+  // Dock has its own scroll listener on this same element for its own
+  // reasons (re-measuring whether it's sitting on top of anything).
+  const handleScroll = (event: UIEvent<HTMLElement>): void => {
+    setLifted(event.currentTarget.scrollTop > 1)
+  }
+
   return (
     <>
       <header className={lifted ? 'titlebar lifted' : 'titlebar'} data-tauri-drag-region>
@@ -179,7 +192,7 @@ export function App(): ReactNode {
         <div className="toolbar" ref={setSlot} />
       </header>
 
-      <main onScroll={(event) => setLifted(event.currentTarget.scrollTop > 1)}>
+      <main ref={mainRef} onScroll={handleScroll}>
         <ToolbarSlot.Provider value={slot}>
           {fatal ? <Notice kind="fail">{fatal}</Notice> : null}
 
@@ -231,7 +244,12 @@ export function App(): ReactNode {
         </ToolbarSlot.Provider>
       </main>
 
-      <Dock items={dockItems} active={tab} onSelect={(id) => setTab(id as Tab)} />
+      <Dock
+        items={dockItems}
+        active={tab}
+        onSelect={(id) => setTab(id as Tab)}
+        mainRef={mainRef}
+      />
     </>
   )
 }

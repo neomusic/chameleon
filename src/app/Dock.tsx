@@ -6,7 +6,7 @@ import {
   type MotionValue,
   type SpringOptions
 } from 'framer-motion'
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Icon, type IconName } from './icons'
 
 /**
@@ -23,6 +23,11 @@ import { Icon, type IconName } from './icons'
 
 const SPRING: SpringOptions = { mass: 0.1, stiffness: 150, damping: 12 }
 
+// How far the tucked dock slides down. Also the amount subtracted back out
+// when reconstructing its resting position in the overlap check below, so
+// the two can never drift apart.
+const TUCK_Y = 140
+
 export interface DockEntry {
   id: string
   label: string
@@ -34,6 +39,7 @@ export function Dock({
   items,
   active,
   onSelect,
+  mainRef,
   baseSize = 46,
   magnified = 68,
   reach = 150
@@ -41,6 +47,11 @@ export function Dock({
   items: DockEntry[]
   active: string
   onSelect: (id: string) => void
+  /** The scrollable page the dock floats over. Read-only here: used to find
+   * whatever `input`/`select`/`textarea` elements are currently on screen,
+   * so the dock can get out from in front of one it's sitting on, and to
+   * tell whether the currently focused element is one of them. */
+  mainRef: RefObject<HTMLElement | null>
   /** Resting diameter of an item. */
   baseSize?: number
   /** Diameter directly under the pointer. */
@@ -49,13 +60,118 @@ export function Dock({
   reach?: number
 }): ReactNode {
   const pointerX = useMotionValue(Number.POSITIVE_INFINITY)
+  const navRef = useRef<HTMLElement>(null)
+  const [tucked, setTucked] = useState(false)
+
+  // What offset is actually on screen right now, kept outside render so the
+  // measurement below can always ask "where would the dock be at rest", even
+  // mid-animation. Measuring the live, possibly-translated rect instead would
+  // create a feedback loop: tucking moves the dock clear of whatever it
+  // overlapped, which would read as newly clear, untuck, and immediately
+  // re-tuck, forever.
+  const appliedOffset = useRef(0)
+  useEffect(() => {
+    appliedOffset.current = tucked ? TUCK_Y : 0
+  }, [tucked])
+
+  // One evaluation, re-run from scratch every time something might have
+  // changed the answer, rather than a set of booleans that each remember the
+  // last event they saw. A remembered "the user scrolled down" or "a field
+  // was focused" is exactly what goes stale: close an editor — Cancel, Done,
+  // or collapsing the "Add folder" form all remove its fields from the DOM —
+  // and a flag that latched true on the way in has nothing left to tell it
+  // to go back to false. Recomputing from the live DOM every time has no
+  // such memory to go stale.
+  useEffect(() => {
+    const main = mainRef.current
+    const nav = navRef.current
+    if (!main || !nav) return
+
+    let frame = 0
+    const measure = (): void => {
+      frame = 0
+
+      // Obstructed: the dock's resting rect — reconstructed by undoing
+      // whatever offset is currently applied — overlaps a visible form
+      // control. Only input/select/textarea count; buttons, summaries and
+      // links are large and forgiving, and counting them would make the
+      // dock flicker in and out while, say, scrolling the diff list on the
+      // Changes screen.
+      const live = nav.getBoundingClientRect()
+      const offset = appliedOffset.current
+      const rect = {
+        top: live.top - offset,
+        bottom: live.bottom - offset,
+        left: live.left,
+        right: live.right
+      }
+      let obstructed = false
+      for (const el of main.querySelectorAll('input, select, textarea')) {
+        const r = el.getBoundingClientRect()
+        if (r.width === 0 || r.height === 0) continue
+        if (r.left < rect.right && r.right > rect.left && r.top < rect.bottom && r.bottom > rect.top) {
+          obstructed = true
+          break
+        }
+      }
+
+      // Focused: `document.activeElement` is a form control that still
+      // belongs to the document and sits inside `main`. `isConnected` is the
+      // part that matters most — an element an editor's Cancel button just
+      // removed can still be `document.activeElement` for a moment, and
+      // without this check that moment would be read as "a field is
+      // focused" forever, since nothing left in the DOM can ever un-focus it.
+      const active = document.activeElement
+      const isControl =
+        active instanceof HTMLElement && ['input', 'select', 'textarea'].includes(active.tagName.toLowerCase())
+      const formFocused = isControl && active.isConnected && main.contains(active)
+
+      // Dock-focused overrides both of the above: a keyboard user tabbing
+      // onto the nav itself has to be able to reach and see it regardless of
+      // what else is going on.
+      const dockFocused = active !== null && nav.contains(active)
+
+      setTucked((obstructed || formFocused) && !dockFocused)
+    }
+
+    // Several of the listeners below can fire in the same tick (a scroll
+    // plus a layout change, say); coalesce them so a burst of events
+    // measures once a frame rather than once an event.
+    const schedule = (): void => {
+      if (!frame) frame = requestAnimationFrame(measure)
+    }
+
+    schedule()
+    main.addEventListener('scroll', schedule)
+    window.addEventListener('resize', schedule)
+    document.addEventListener('focusin', schedule)
+    document.addEventListener('focusout', schedule)
+    const observer = new MutationObserver(schedule)
+    observer.observe(main, { childList: true, subtree: true })
+
+    return () => {
+      if (frame) cancelAnimationFrame(frame)
+      main.removeEventListener('scroll', schedule)
+      window.removeEventListener('resize', schedule)
+      document.removeEventListener('focusin', schedule)
+      document.removeEventListener('focusout', schedule)
+      observer.disconnect()
+    }
+  }, [mainRef])
 
   return (
     <div className="dock-wrap">
       <motion.nav
-        className="dock"
+        ref={navRef}
+        className={tucked ? 'dock tucked' : 'dock'}
         aria-label="Sections"
-        style={{ height: magnified + 22 }}
+        // No explicit height here: the box is sized by its content (the
+        // items plus the padding below them) so a magnified item grows the
+        // box upward, and there's no empty band at rest for the pointer to
+        // fall through without hitting anything.
+        initial={false}
+        animate={{ y: tucked ? TUCK_Y : 0, opacity: tucked ? 0 : 1 }}
+        transition={{ duration: 0.18 }}
         onMouseMove={(event) => pointerX.set(event.clientX)}
         onMouseLeave={() => pointerX.set(Number.POSITIVE_INFINITY)}
       >
