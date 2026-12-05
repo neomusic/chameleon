@@ -4,7 +4,7 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "lib": ["ES2022", "DOM"],
-    "types": ["node"],
+    "types": ["node", "vite/client"],
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
@@ -13,7 +13,11 @@
     "esModuleInterop": true,
     "noEmit": true,
     "baseUrl": ".",
-    "paths": { "@shared/*": ["src/shared/*"], "@lib/*": ["src/lib/*"] }
+    "paths": {
+      "@shared/*": ["src/shared/*"],
+      "@lib/*": ["src/lib/*"],
+      "@i18n/*": ["src/i18n/*"]
+    }
   },
   "include": ["scripts/**/*", "vite.config.ts"]
 }

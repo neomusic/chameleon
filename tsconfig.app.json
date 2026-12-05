@@ -16,7 +16,11 @@
     "resolveJsonModule": true,
     "noEmit": true,
     "baseUrl": ".",
-    "paths": { "@shared/*": ["src/shared/*"], "@lib/*": ["src/lib/*"] }
+    "paths": {
+      "@shared/*": ["src/shared/*"],
+      "@lib/*": ["src/lib/*"],
+      "@i18n/*": ["src/i18n/*"]
+    }
   },
   "include": ["src/**/*"]
 }
