@@ -296,9 +296,9 @@ function AgentVaults(): ReactNode {
               <span className="chip" key={name}>
                 {name}
                 <button
-                  className="btn ghost sm"
-                  style={{ padding: 0 }}
+                  className="btn ghost sm chip-x"
                   title="stop serving this vault"
+                  aria-label={`stop serving ${name}`}
                   onClick={() => setPending({ next: removeVault(content, name), label: `remove “${name}”` })}
                 >
                   <Icon name="x" size={13} />

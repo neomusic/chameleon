@@ -27,7 +27,17 @@
 
   --text: #e9e7f6;
   --text-dim: #9490b0;
-  --text-faint: #65617f;
+  /*
+   * Was #65617f — 3.23–3.48:1 against the three surfaces below it, under the
+   * 4.5:1 floor for the real content this token carries (field hints, the
+   * 1Password paragraph, Doctor's detail lines, `.chip.none`/`.chip.skip`).
+   * Same hue and saturation, lightness raised from 44% to 55% — the violet-
+   * grey character holds, it just stops being too dark to read. That lands
+   * at 4.66–5.03:1, clearing AA with room for rounding, and still a clear
+   * step quieter than --text-dim's 6.22–6.71:1 so the two-level hierarchy
+   * (dim = secondary, faint = quiet) still reads as two levels.
+   */
+  --text-faint: #7f7a9a;
 
   --ok: var(--lime);
   --warn: var(--clay);
@@ -276,6 +286,27 @@ main {
   color: var(--text-faint);
 }
 
+/*
+ * Content that should reach assistive tech but has no business on screen —
+ * a status word a compact chip has no room for, an aria-live announcer that
+ * narrates what's already visible. `display: none` would pull it out of the
+ * accessibility tree right along with the viewport, which defeats the
+ * point; clipping it to nothing while leaving it laid out is the standard
+ * way to keep it readable to a screen reader and invisible to everyone else.
+ */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
 /* ---------- chip ---------- */
 
 .chip {
@@ -320,6 +351,23 @@ main {
   color: var(--text-faint);
 }
 
+/*
+ * The vault-remove control lives inside a pill barely taller than its own
+ * 13px icon — padding it out to the 24×24 touch-target floor the ordinary
+ * way would inflate the whole chip past its neighbours. Fixing the button's
+ * own box to 24×24 and pulling the overflow back in with a negative margin
+ * keeps the chip's rendered size matching every chip beside it: the click
+ * target grows: the chip does not. `.btn.sm` already wins the padding/size
+ * tug-of-war by source order, so this needs the extra specificity to hold.
+ */
+.btn.sm.chip-x {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  justify-content: center;
+  margin: -3px -2px;
+}
+
 /* ---------- buttons ---------- */
 
 button {
@@ -345,9 +393,33 @@ button {
   border-color: color-mix(in srgb, var(--blue) 55%, transparent);
 }
 
+/* Same ring vocabulary as input/select below: the browser default outline
+   doesn't sit well against a pill-shaped button on a dark surface, but a
+   button with no focus style at all is worse, so the replacement has to be
+   at least as visible as what it's removing. Sits on every .btn variant —
+   primary, accent, ghost, danger — since none of them set box-shadow of
+   their own, there's nothing here for this to collide with. */
+.btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 22%, transparent);
+}
+
+/*
+ * A blanket `opacity` on a disabled button dims the text and the background
+ * by the same amount, toward whatever is behind the button — and since the
+ * backdrop here is always dark, that drags light-on-dark text down with it.
+ * Measured: .btn.primary:disabled (white on --blue) composited to 2.81:1,
+ * below even the 3:1 floor for UI components, right as this app started
+ * printing a line of text next to disabled buttons explaining why they're
+ * disabled — useless if the button's own label is the next thing to fail.
+ * An explicit disabled treatment fixes the ratio outright instead of hoping
+ * the backdrop stays dark enough: the colours below are solid, so the
+ * contrast between them holds no matter what the button is sitting on.
+ */
 .btn:disabled {
-  opacity: 0.42;
   cursor: default;
+  border-color: var(--line);
+  color: var(--text-faint);
 }
 
 .btn.primary {
@@ -373,6 +445,24 @@ button {
   background: #e0ff61;
 }
 
+/*
+ * Primary and accent carry colour as their whole identity — blue for the
+ * thing to do next, lime for the one thing that matters on the screen — so
+ * fading that colour out (the old opacity approach) always reads as "a
+ * weaker version of the same action," and on a dark backdrop it measures
+ * out at 2.81:1 / 3.56:1, both too close to or under the 3:1 floor. Instead
+ * disabled strips the identity entirely: both land on the same neutral
+ * surface the plain, unstyled .btn already uses, with --text-dim on top —
+ * a solid pairing that holds 6.2:1 regardless of what the button happens to
+ * be sitting on, and reads as "inert" rather than "the same button, fainter."
+ */
+.btn.primary:disabled,
+.btn.accent:disabled {
+  background: var(--surface-2);
+  border-color: var(--line-strong);
+  color: var(--text-dim);
+}
+
 .btn.ghost {
   background: transparent;
   border-color: transparent;
@@ -385,6 +475,14 @@ button {
   color: var(--text);
 }
 
+/* Ghost has no background to strip, so the only signal available is colour:
+   one step quieter than its own resting --text-dim, onto --text-faint — the
+   token whose entire job is marking something as lower-priority, which is
+   exactly what disabled means. Legible on every surface since F9 fixed it. */
+.btn.ghost:disabled {
+  color: var(--text-faint);
+}
+
 .btn.danger:hover:not(:disabled) {
   border-color: color-mix(in srgb, var(--fail) 55%, transparent);
   color: var(--fail);
@@ -393,6 +491,22 @@ button {
 .btn.sm {
   padding: 5px 9px;
   font-size: 12.5px;
+}
+
+/*
+ * A Folders rule row's four icon buttons take `.btn.sm`'s padding around a
+ * 15px icon and land at 35×27 — under the 32×32 floor for a tap target, but
+ * going all the way to the usual 44×44 would widen every row enough to wreck
+ * the density this list depends on. Fixing the box directly, instead of
+ * padding, gets to the pragmatic 32×32 floor without touching the icon or
+ * the row's rhythm — and without this needing to land on every other place
+ * `.btn.sm` is used elsewhere, which a change to the shared rule would.
+ */
+.btn.sm.row-action {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  justify-content: center;
 }
 
 .toolbar {
@@ -521,6 +635,15 @@ select:focus {
   cursor: default;
 }
 
+/* The track is a custom `appearance: none` element, so the browser has no
+   native focus ring to draw here even if it wanted to — same vocabulary as
+   input/select, the only visible cue a keyboard user gets that this switch
+   is the one about to toggle on Space. */
+.switch input:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 22%, transparent);
+}
+
 .segmented {
   display: inline-flex;
   padding: 3px;
@@ -543,6 +666,21 @@ select:focus {
   background: var(--surface-0);
   color: var(--text);
   box-shadow: 0 1px 0 var(--line-strong);
+}
+
+.segmented button:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 22%, transparent);
+}
+
+/* The pressed segment's own box-shadow (the hairline ridge under it) and the
+   focus ring would otherwise fight over the same property — this combined
+   selector out-specifies both so a pressed-and-focused segment keeps the
+   ridge and gains the ring, stacked, rather than one replacing the other. */
+.segmented button[aria-pressed='true']:focus-visible {
+  box-shadow:
+    0 1px 0 var(--line-strong),
+    0 0 0 3px color-mix(in srgb, var(--blue) 22%, transparent);
 }
 
 /* ---------- notices ---------- */
@@ -609,6 +747,16 @@ details.file + details.file > summary {
 
 details.file[open] > summary {
   border-bottom: 1px solid var(--line);
+}
+
+/* A summary row runs edge to edge inside its card, so an outward ring like
+   every other control here uses would land right on the card's own
+   `overflow: hidden` boundary and get clipped along the top/bottom/side
+   edges. Turning the ring inward avoids that without needing a different
+   colour or width — still the same ring, just drawn on the inside. */
+details.file > summary:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--blue) 22%, transparent);
 }
 
 pre.diff {
@@ -691,11 +839,22 @@ pre.diff .hunk {
   pointer-events: none;
 }
 
-.dock-item:hover,
+.dock-item:hover {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--blue) 65%, transparent);
+}
+
+/* Hover and focus used to share this rule, signalling both with nothing but
+   a border-colour shift — fine for a pointer hovering dead on the target,
+   invisible for a keyboard user who can't rely on position to tell which of
+   five circles is current. Keyboard focus gets the border change *and* the
+   same ring every other focusable control uses here, so it doesn't depend
+   on being able to see a 1px colour difference on a translucent dock. */
 .dock-item:focus-visible {
   color: var(--text);
   border-color: color-mix(in srgb, var(--blue) 65%, transparent);
   outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 22%, transparent);
 }
 
 .dock-item[aria-current='true'] {

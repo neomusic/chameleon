@@ -163,6 +163,34 @@ export function App(): ReactNode {
     }
   }, [])
 
+  // Scanning, running the doctor and applying are all invisible to a screen
+  // reader today: the button's own label flips from "Run checks" to
+  // "Running…", which is a visual-only cue, and the four pieces of state
+  // that hold how each of those finished (fatal, scanError, applyError,
+  // outcome) only ever reach a <Notice> a sighted user happens to be
+  // looking at. Busy takes priority over outcome, since a stale "wrote 3
+  // files" from the last run shouldn't drown out "running" for the current
+  // one; errors take priority over the quiet success case for the same
+  // reason. Nothing here invents new state — it is all state this component
+  // already tracks for the visual UI, just also handed to one live region.
+  const announcement = busy['scan']
+    ? 'Scanning repositories…'
+    : busy['doctor']
+      ? 'Running diagnostics…'
+      : busy['apply']
+        ? 'Writing changes…'
+        : fatal
+          ? `Failed to load: ${fatal}`
+          : applyError
+            ? `Apply failed: ${applyError}`
+            : scanError
+              ? `Scan failed: ${scanError}`
+              : outcome
+                ? `Wrote ${outcome.written.length} file${outcome.written.length === 1 ? '' : 's'}${
+                    outcome.removed.length > 0 ? `, removed ${outcome.removed.length}` : ''
+                  }.`
+                : ''
+
   const changed = plan?.files.filter((file) => file.changed).length ?? 0
   const failing = checks.filter((check) => check.status === 'fail').length
 
@@ -187,6 +215,16 @@ export function App(): ReactNode {
 
   return (
     <>
+      {/* The one aria-live region in the app. It has to exist on every render
+          rather than being mounted only while something is happening: a live
+          region that appears at the same moment its first message does is
+          exactly the race that makes some screen readers miss the first
+          announcement. Polite, not assertive — none of this is worth
+          interrupting whatever the user is already doing to hear. */}
+      <div aria-live="polite" role="status" className="visually-hidden">
+        {announcement}
+      </div>
+
       <header className={lifted ? 'titlebar lifted' : 'titlebar'} data-tauri-drag-region>
         <h1 className="titlebar-title">{NAV.find((item) => item.id === tab)?.label}</h1>
         <div className="toolbar" ref={setSlot} />

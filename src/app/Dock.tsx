@@ -254,12 +254,18 @@ function DockButton({
 
       <span className="dock-dot" aria-hidden="true" />
 
+      {/* Permanently in the DOM (just faded to opacity 0 at rest) so it can
+          animate in on hover/focus rather than mount fresh each time — but
+          that means a screen reader sees it sitting right next to a button
+          that already has this exact text as its aria-label. Without
+          aria-hidden it's announced twice for every dock item. */}
       <motion.span
         className="dock-label"
         initial={false}
         animate={labelled ? { opacity: 1, y: -12 } : { opacity: 0, y: -2 }}
         transition={{ duration: 0.16 }}
         role="tooltip"
+        aria-hidden="true"
       >
         {item.label}
       </motion.span>

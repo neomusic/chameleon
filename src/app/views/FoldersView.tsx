@@ -136,23 +136,31 @@ export function FoldersView({
               {own.length > 0 ? <Status status={worst} /> : null}
 
               <button
-                className="btn ghost sm"
+                className="btn ghost sm row-action"
                 title="Move earlier"
+                aria-label="Move earlier"
                 disabled={rule.profileIndex === 0}
                 onClick={() => move(rule.profileIndex, -1)}
               >
                 <Icon name="up" size={15} />
               </button>
               <button
-                className="btn ghost sm"
+                className="btn ghost sm row-action"
                 title="Move later"
+                aria-label="Move later"
                 disabled={rule.profileIndex === manifest.profiles.length - 1}
                 onClick={() => move(rule.profileIndex, 1)}
               >
                 <Icon name="down" size={15} />
               </button>
+              {/* The only one of the four with no title/aria-label at all —
+                  its icon has no <title> either, so a screen reader had
+                  nothing to announce but "button" for the only way to open
+                  the editor. Matching its three siblings fixes that. */}
               <button
-                className="btn ghost sm"
+                className="btn ghost sm row-action"
+                title="Edit this rule"
+                aria-label="Edit this rule"
                 onClick={() =>
                   setEditing(
                     open
@@ -164,8 +172,9 @@ export function FoldersView({
                 <Icon name="pencil" size={15} />
               </button>
               <button
-                className="btn ghost danger sm"
+                className="btn ghost danger sm row-action"
                 title="Remove this rule"
+                aria-label="Remove this rule"
                 onClick={() =>
                   onChange({
                     ...manifest,

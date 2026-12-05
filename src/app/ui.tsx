@@ -67,10 +67,20 @@ const STATUS_ICON: Record<CheckStatus, IconName> = {
 }
 
 export function Status({ status, label }: { status: CheckStatus; label?: string }): ReactNode {
+  // Doctor passes `label=""` on purpose, to keep its rows' chips down to an
+  // icon with nothing beside it — but `"" ?? status` still resolves to `""`,
+  // since `??` only falls through on null/undefined, not on an empty
+  // string. The icon that's left is `aria-hidden`, so the chip rendered
+  // nothing at all to a screen reader: severity, on the app's diagnostic
+  // screen, conveyed purely by colour and glyph. A deliberately empty label
+  // still gets the status word, just moved into a visually-hidden span, so
+  // the compact chip keeps its look and a screen reader still hears "ok" /
+  // "warn" / "fail" / "skip" instead of silence.
+  const visible = label ?? status
   return (
     <span className={`chip ${status}`}>
       <Icon name={STATUS_ICON[status]} size={13} />
-      {label ?? status}
+      {visible === '' ? <span className="visually-hidden">{status}</span> : visible}
     </span>
   )
 }
