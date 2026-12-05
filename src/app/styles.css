@@ -190,6 +190,16 @@ main {
   /* Clears the toolbar at the top; the dock floats over the bottom, so the
      content has to end above it rather than slide under it. */
   padding: calc(var(--titlebar) + 16px) 22px 150px;
+  /*
+   * The dock never hides, so this is what keeps it from being in the way: the
+   * tallest the dock gets (83px of box at full magnification, 22px of offset
+   * below it) rounded up. Anything scrolled into view here — and focusing a
+   * field with Tab scrolls it into view — lands above the dock instead of
+   * underneath it, which is the case the dock used to tuck itself away to
+   * handle. The padding above already guarantees there's somewhere to scroll
+   * *to*; this is what aims at it.
+   */
+  scroll-padding-bottom: 110px;
 }
 
 /*
@@ -913,7 +923,15 @@ pre.diff .hunk {
   display: flex;
   align-items: flex-end;
   gap: 10px;
-  padding: 0 14px 12px;
+  /* Symmetric vertical padding. The top used to be 0 while the bottom kept
+     12px — room the running-app dot needs, since it hangs below its item —
+     so the row of circles sat flush against the top edge and read as
+     mis-centred in its own bar. Matching the two centres the row at rest
+     without touching `align-items: flex-end` below, which is what still
+     makes a magnified item grow upward rather than shove its neighbours
+     down. The band this adds above the items passes clicks through to the
+     page, same as the one below it already did. */
+  padding: 12px 14px;
   border-radius: 22px;
   border: 1px solid var(--line-strong);
   /* Indigo over ink, translucent: the dock reads as a pane of the same
@@ -944,14 +962,6 @@ pre.diff .hunk {
   transition: color 140ms ease, border-color 140ms ease, background 140ms ease;
 }
 
-/* While tucked the whole nav is sliding off-screen and fading out; the items
-   stop being valid click targets a beat before the fade finishes; `auto`
-   above is the specific case this overrides. */
-.dock.tucked,
-.dock.tucked .dock-item {
-  pointer-events: none;
-}
-
 .dock-item:hover {
   color: var(--text);
   border-color: color-mix(in srgb, var(--blue) 65%, transparent);
@@ -970,14 +980,36 @@ pre.diff .hunk {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 22%, transparent);
 }
 
+/*
+ * The active item is the one thing down here that leaves the blue behind.
+ * Blue is this app's structural colour — it tints the back layer of every
+ * duotone icon in the window and draws every focus ring — so an active tab
+ * painted in it was saying nothing its neighbours weren't already saying.
+ * Lime is the palette's single accent, and it already marks the current tab
+ * with the dot underneath, so the item and its dot now agree instead of
+ * signalling the same state in two colours.
+ *
+ * The weights are not the blue ones recoloured. Blue got away with a 0.9
+ * back layer because the outline above it was near-white: the two layers
+ * differed in hue, so the glyph read as duotone no matter how solid the fill
+ * was. Here both layers are lime, so the only thing separating them is how
+ * much lighter one is than the other — and lime is bright enough that a fill
+ * anywhere near 0.5 swallows its own outline and leaves a flat lime blob.
+ * 0.35 is the same figure `.icon.accent` up at the top of this sheet already
+ * uses for exactly this, a lime back layer under a currentColor front, so
+ * the dock's active glyph and every other accented duotone in the app are
+ * mixed to one recipe. The disc behind it stays at 12% for the same reason:
+ * lime turns olive against the indigo well before blue would have.
+ */
 .dock-item[aria-current='true'] {
-  color: var(--text);
-  background: color-mix(in srgb, var(--blue) 26%, transparent);
-  border-color: color-mix(in srgb, var(--blue) 70%, transparent);
+  color: var(--lime);
+  background: color-mix(in srgb, var(--lime) 12%, transparent);
+  border-color: color-mix(in srgb, var(--lime) 52%, transparent);
 }
 
 .dock-item[aria-current='true'] .icon-back {
-  opacity: 0.9;
+  fill: var(--lime);
+  opacity: 0.35;
 }
 
 .dock-glyph {
@@ -985,7 +1017,8 @@ pre.diff .hunk {
   place-items: center;
 }
 
-/* Running-app indicator, the one piece of lime down here. */
+/* Running-app indicator, in the same lime the active item above it now
+   carries — the two mark one state, so they read as one mark. */
 .dock-dot {
   position: absolute;
   bottom: -7px;
