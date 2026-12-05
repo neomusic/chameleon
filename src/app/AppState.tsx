@@ -13,6 +13,7 @@ import { runChecks } from '@lib/diagnostics'
 import { importFromSystem } from '@lib/import'
 import { loadManifest, saveManifest } from '@lib/manifest'
 import { listAgentKeys, listDiskKeys, onePasswordState } from '@lib/onepassword'
+import { messageOf, type Msg } from '@shared/message'
 import type { Manifest, Profile } from '@shared/manifest'
 import type {
   AgentKey,
@@ -33,7 +34,7 @@ export interface EditingState {
 interface AppStateValue {
   manifest: Manifest | undefined
   setManifest: (manifest: Manifest) => void
-  notes: string[]
+  notes: Msg[]
   checks: Check[]
   plan: GeneratePlan | undefined
   agent: AgentKey[]
@@ -41,23 +42,23 @@ interface AppStateValue {
   onePassword: OnePasswordState | undefined
   refreshKeys: () => void
   scan: RepoScan | undefined
-  scanError: string | undefined
+  scanError: Msg | undefined
   runScan: () => void
   backups: BackupIndex[]
   outcome: ApplyOutcome | undefined
-  applyError: string | undefined
+  applyError: Msg | undefined
   removeOrphans: boolean
   setRemoveOrphans: (value: boolean) => void
   apply: () => void
   restore: (id: string) => void
   checksBusy: boolean
   runDoctor: () => void
-  fatal: string | undefined
+  fatal: Msg | undefined
   busy: Record<string, boolean>
   editing: EditingState | undefined
   setEditing: (editing: EditingState | undefined) => void
-  announce: (message: string) => void
-  announcement: string
+  announce: (msg: Msg) => void
+  announcement: Msg | undefined
   changed: number
   failing: number
   applyDisabled: boolean
@@ -72,28 +73,28 @@ export function useAppState(): AppStateValue {
 }
 
 export function AppStateProvider({ children }: { children: ReactNode }): ReactNode {
-  const [note, setNote] = useState<string>()
-  const announce = useCallback((message: string) => {
-    setNote(message)
+  const [note, setNote] = useState<Msg>()
+  const announce = useCallback((msg: Msg) => {
+    setNote(msg)
     window.setTimeout(() => {
-      setNote((current) => (current === message ? undefined : current))
+      setNote((current) => (current === msg ? undefined : current))
     }, 4000)
   }, [])
 
   const [manifest, setManifest] = useState<Manifest>()
-  const [notes, setNotes] = useState<string[]>([])
+  const [notes, setNotes] = useState<Msg[]>([])
   const [plan, setPlan] = useState<GeneratePlan>()
   const [checks, setChecks] = useState<Check[]>([])
   const [agent, setAgent] = useState<AgentKey[]>([])
   const [disk, setDisk] = useState<DiskKey[]>([])
   const [onePassword, setOnePassword] = useState<OnePasswordState>()
   const [scan, setScan] = useState<RepoScan>()
-  const [scanError, setScanError] = useState<string>()
+  const [scanError, setScanError] = useState<Msg>()
   const [backups, setBackups] = useState<BackupIndex[]>([])
   const [outcome, setOutcome] = useState<ApplyOutcome>()
-  const [applyError, setApplyError] = useState<string>()
+  const [applyError, setApplyError] = useState<Msg>()
   const [removeOrphans, setRemoveOrphans] = useState(false)
-  const [fatal, setFatal] = useState<string>()
+  const [fatal, setFatal] = useState<Msg>()
   const [busy, setBusy] = useState<Record<string, boolean>>({})
   const [editing, setEditing] = useState<EditingState>()
 
@@ -123,14 +124,14 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactNo
         setBackups(await listBackups())
         setOnePassword(await onePasswordState())
       } catch (error) {
-        setFatal((error as Error).message)
+        setFatal(messageOf(error))
       }
     })()
   }, [refreshKeys])
 
   useEffect(() => {
     if (!manifest) return
-    void planFiles(manifest).then(setPlan, (error: unknown) => setFatal((error as Error).message))
+    void planFiles(manifest).then(setPlan, (error: unknown) => setFatal(messageOf(error)))
   }, [manifest])
 
   const runDoctor = useCallback(async () => {
@@ -139,7 +140,7 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactNo
     try {
       setChecks(await runChecks(manifest))
     } catch (error) {
-      setFatal((error as Error).message)
+      setFatal(messageOf(error))
     } finally {
       mark('doctor', false)
     }
@@ -158,7 +159,7 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactNo
     try {
       setScan(await scanRepos())
     } catch (error) {
-      setScanError((error as Error).message)
+      setScanError(messageOf(error))
     } finally {
       mark('scan', false)
     }
@@ -176,7 +177,7 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactNo
       setPlan(await planFiles(manifest))
       void runDoctor()
     } catch (error) {
-      setApplyError((error as Error).message)
+      setApplyError(messageOf(error))
     } finally {
       mark('apply', false)
     }
@@ -193,7 +194,7 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactNo
       setNotes(reimported.notes)
       setBackups(await listBackups())
     } catch (error) {
-      setApplyError((error as Error).message)
+      setApplyError(messageOf(error))
     } finally {
       mark('apply', false)
     }
@@ -203,25 +204,26 @@ export function AppStateProvider({ children }: { children: ReactNode }): ReactNo
   const failing = checks.filter((check) => check.status === 'fail').length
   const applyDisabled = (busy['apply'] ?? false) || changed === 0 || (plan?.blockers.length ?? 0) > 0
 
-  const announcement = busy['scan']
-    ? 'Scanning repositories…'
+  const announcement: Msg | undefined = busy['scan']
+    ? { id: 'app.announce.scanning' }
     : busy['doctor']
-      ? 'Running diagnostics…'
+      ? { id: 'app.announce.runningDiagnostics' }
       : busy['apply']
-        ? 'Writing changes…'
+        ? { id: 'app.announce.writing' }
         : note
           ? note
           : fatal
-            ? `Failed to load: ${fatal}`
+            ? { id: 'app.announce.loadFailed', values: { message: fatal } }
             : applyError
-              ? `Apply failed: ${applyError}`
+              ? { id: 'app.announce.applyFailed', values: { message: applyError } }
               : scanError
-                ? `Scan failed: ${scanError}`
+                ? { id: 'app.announce.scanFailed', values: { message: scanError } }
                 : outcome
-                  ? `Wrote ${outcome.written.length} file${outcome.written.length === 1 ? '' : 's'}${
-                      outcome.removed.length > 0 ? `, removed ${outcome.removed.length}` : ''
-                    }.`
-                  : ''
+                  ? {
+                      id: 'app.announce.wrote',
+                      values: { written: outcome.written.length, removed: outcome.removed.length }
+                    }
+                  : undefined
 
   const value: AppStateValue = {
     manifest,

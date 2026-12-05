@@ -8,6 +8,7 @@ import {
   type SpringOptions
 } from 'framer-motion'
 import { useRef, useState, type ReactNode } from 'react'
+import { useIntl } from 'react-intl'
 import { NavLink } from 'react-router'
 import { Icon, type IconName } from './icons'
 
@@ -35,12 +36,13 @@ export function Dock({
 }): ReactNode {
   const pointerX = useMotionValue(Number.POSITIVE_INFINITY)
   const reduceMotion = useReducedMotion()
+  const intl = useIntl()
 
   return (
     <div className="dock-wrap">
       <nav
         className="dock"
-        aria-label="Sections"
+        aria-label={intl.formatMessage({ id: 'dock.sectionsLabel' })}
         onMouseMove={reduceMotion ? undefined : (event) => pointerX.set(event.clientX)}
         onMouseLeave={reduceMotion ? undefined : () => pointerX.set(Number.POSITIVE_INFINITY)}
       >

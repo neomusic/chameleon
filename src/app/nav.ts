@@ -1,15 +1,16 @@
+import type { MessageId } from '@i18n/ids'
 import type { IconName } from './icons'
 
 export interface NavItem {
   path: string
-  label: string
+  labelId: MessageId
   icon: IconName
 }
 
 export const NAV: readonly NavItem[] = [
-  { path: '/folders', label: 'Folders', icon: 'folder' },
-  { path: '/keys', label: 'Keys', icon: 'key' },
-  { path: '/repos', label: 'Repositories', icon: 'branch' },
-  { path: '/doctor', label: 'Doctor', icon: 'shield' },
-  { path: '/changes', label: 'Changes', icon: 'pencil' }
+  { path: '/folders', labelId: 'nav.folders', icon: 'folder' },
+  { path: '/keys', labelId: 'nav.keys', icon: 'key' },
+  { path: '/repos', labelId: 'nav.repos', icon: 'branch' },
+  { path: '/doctor', labelId: 'nav.doctor', icon: 'shield' },
+  { path: '/changes', labelId: 'nav.changes', icon: 'pencil' }
 ]

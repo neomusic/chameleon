@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { FormattedMessage, useIntl } from 'react-intl'
+import { richTags } from '@i18n/rich'
 import { validateManifest } from '@lib/manifest'
+import type { Msg } from '@shared/message'
 import {
   defaultProfile,
   findKey,
@@ -12,61 +15,25 @@ import {
 import type { Check } from '@shared/types'
 import { useAppState } from '../AppState'
 import { Icon } from '../icons'
-import { Card, Empty, Field, Notice, Segmented, Status, Toolbar } from '../ui'
+import { Card, Empty, Field, Formatted, Notice, Segmented, Status, Toolbar } from '../ui'
 import { FolderEditor } from './FolderEditor'
 
-/**
- * A rule removed a moment ago, kept around only long enough to be undone.
- * `index` is where it lived in `manifest.profiles`, so Undo can splice it
- * back into that exact spot instead of tacking it onto the end, which would
- * quietly reorder every rule below it on top of the mistake being fixed.
- */
 interface PendingDelete {
   id: number
   profile: Profile
   index: number
 }
 
-/** How long a removed rule stays undoable. Long enough to notice and react
- * to, short enough that the list doesn't accumulate stale offers forever. */
 const UNDO_WINDOW_MS = 8000
 
 export function FoldersView(): ReactNode {
+  const intl = useIntl()
   const { manifest, checks, notes, setManifest, editing, setEditing, announce } = useAppState()
 
-  // One entry per rule that's been removed and not yet either confirmed gone
-  // (its timer ran out) or brought back (Undo). An array rather than a
-  // single slot: with room for only one, deleting a second rule before the
-  // first one's timer finished would silently throw away the first one's
-  // only way back.
   const [pendingDeletes, setPendingDeletes] = useState<PendingDelete[]>([])
   const nextDeleteId = useRef(0)
   const deleteTimers = useRef(new Map<number, ReturnType<typeof setTimeout>>())
 
-  // F19: "Add folder" always inserts its card above the rule list, and an
-  // existing rule's editor expands the row it's already attached to — both
-  // can land outside the viewport if the list happens to be scrolled, at
-  // which point the button or the click looks like it did nothing at all.
-  // Two refs rather than one, because the right thing to scroll into view
-  // is different for the two cases: the "New rule" card does not exist
-  // until the moment it opens, so the whole card is what needs revealing —
-  // but an existing rule's row is (by definition — it was just clicked)
-  // already visible before its editor expands, so scrolling the *whole*
-  // now-much-taller card would move the viewport even when nothing was
-  // actually wrong, dragging a short list's worth of perfectly visible
-  // content around for no reason every time anyone edits a rule. Scrolling
-  // the row itself is a no-op when it's already in view (the common case)
-  // and only engages when the row — not the editor it's about to grow —
-  // was itself sitting near enough to the edge to need it, which is the
-  // literal failure this fixes: a rule so close to the bottom that opening
-  // it gave no visible sign anything had happened.
-  //
-  // Only one of the two is ever relevant at a time, since `editing.index`
-  // names a single card (-1, or one rule), and the effect keys on that
-  // index rather than on `editing` itself so that typing into the open
-  // draft — which replaces `editing` with a new object every keystroke but
-  // keeps the same index — never yanks the scroll position out from under
-  // someone mid-sentence.
   const editorRef = useRef<HTMLDivElement>(null)
   const rowRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -80,7 +47,7 @@ export function FoldersView(): ReactNode {
   const onChange = setManifest
   const onEditingChange = setEditing
   const onAnnounce = announce
-  const validate = (candidate: Manifest): string[] => validateManifest(candidate).errors
+  const validate = (candidate: Manifest): Msg[] => validateManifest(candidate).errors
 
   const rules = folderRules(manifest)
   const fallback = defaultProfile(manifest)
@@ -113,22 +80,12 @@ export function FoldersView(): ReactNode {
     onChange({ ...manifest, profiles })
   }
 
-  // Removing a rule is immediate, with no "are you sure" — Undo is what
-  // makes that safe, not a dialog. The rule leaves the manifest right away,
-  // so the list below reflects the removal instantly, and a record of where
-  // it sat is parked in pendingDeletes in case the click was a mistake.
   const removeRule = (index: number): void => {
     const profile = manifest.profiles[index]
     if (!profile) return
     const id = nextDeleteId.current++
     onChange({ ...manifest, profiles: manifest.profiles.filter((_u, at) => at !== index) })
 
-    // The editor tracks a profile by its index into manifest.profiles.
-    // Removing a row earlier in the list shifts every later index down by
-    // one; without correcting for that, an editor left open on some other
-    // rule would silently start showing — and saving over — whatever rule
-    // happened to slide into the gap. Closing it outright is simplest and
-    // safest for the row actually being removed.
     if (editing) {
       if (editing.index === index) onEditingChange(undefined)
       else if (editing.index > index) onEditingChange({ ...editing, index: editing.index - 1 })
@@ -139,9 +96,10 @@ export function FoldersView(): ReactNode {
       setPendingDeletes((current) => current.filter((pending) => pending.id !== id))
     }, UNDO_WINDOW_MS)
     deleteTimers.current.set(id, timer)
-    onAnnounce(
-      `Removed the rule for ${profile.folders[0] ?? profile.id}. Undo is available for a few seconds.`
-    )
+    onAnnounce({
+      id: 'folders.removed.announce',
+      values: { folder: profile.folders[0] ?? profile.id }
+    })
   }
 
   const undoDelete = (id: number): void => {
@@ -156,15 +114,14 @@ export function FoldersView(): ReactNode {
     profiles.splice(Math.min(entry.index, profiles.length), 0, entry.profile)
     onChange({ ...manifest, profiles })
 
-    // Inverse of the shift removeRule applied: re-inserting at entry.index
-    // pushes whatever is currently at or after that position one slot later,
-    // so an open editor sitting at or past it has to move with it to keep
-    // pointing at the same rule.
     if (editing && editing.index >= entry.index) {
       onEditingChange({ ...editing, index: editing.index + 1 })
     }
 
-    onAnnounce(`Restored the rule for ${entry.profile.folders[0] ?? entry.profile.id}.`)
+    onAnnounce({
+      id: 'folders.restored.announce',
+      values: { folder: entry.profile.folders[0] ?? entry.profile.id }
+    })
   }
 
   return (
@@ -175,16 +132,20 @@ export function FoldersView(): ReactNode {
           onClick={() => onEditingChange({ index: -1, draft: blankProfile(manifest) })}
         >
           <Icon name="plus" size={15} />
-          Add folder
+          <FormattedMessage id="folders.action.add" />
         </button>
       </Toolbar>
 
       {notes.length > 0 ? (
         <Notice>
-          <strong>Imported from the config already on disk.</strong>
+          <strong>
+            <FormattedMessage id="folders.notice.importedTitle" />
+          </strong>
           <ul style={{ margin: '5px 0 0', paddingLeft: 16 }}>
-            {notes.map((note) => (
-              <li key={note}>{note}</li>
+            {notes.map((note, index) => (
+              <li key={`${note.id}:${index}`}>
+                <Formatted msg={note} />
+              </li>
             ))}
           </ul>
         </Notice>
@@ -194,12 +155,14 @@ export function FoldersView(): ReactNode {
         <Notice key={entry.id}>
           <div className="inline" style={{ justifyContent: 'space-between', width: '100%' }}>
             <span>
-              Removed the rule for{' '}
-              <span className="mono">{entry.profile.folders[0] ?? entry.profile.id}</span>.
+              <FormattedMessage
+                id="folders.removed.notice"
+                values={{ folder: entry.profile.folders[0] ?? entry.profile.id, ...richTags }}
+              />
             </span>
             <button className="btn sm" onClick={() => undoDelete(entry.id)}>
               <Icon name="refresh" size={14} />
-              Undo
+              <FormattedMessage id="folders.pendingDelete.undo" />
             </button>
           </div>
         </Notice>
@@ -208,12 +171,12 @@ export function FoldersView(): ReactNode {
       <Fallback manifest={manifest} fallback={fallback} onChange={onChange} />
 
       <p className="eyebrow">
-        Rules · {rules.length} · last match wins
+        <FormattedMessage id="folders.rules.count" values={{ count: rules.length }} />
       </p>
 
       {editing?.index === -1 ? (
         <div ref={editorRef}>
-          <Card title="New rule" icon="folderOpen">
+          <Card title={intl.formatMessage({ id: 'folders.editor.title' })} icon="folderOpen">
             <FolderEditor
               draft={editing.draft}
               manifest={manifest}
@@ -228,7 +191,9 @@ export function FoldersView(): ReactNode {
 
       {rules.length === 0 ? (
         <Card>
-          <p className="empty">No rules yet. Add a folder to get started.</p>
+          <p className="empty">
+            <FormattedMessage id="folders.empty.noRules" />
+          </p>
         </Card>
       ) : null}
 
@@ -246,25 +211,37 @@ export function FoldersView(): ReactNode {
               <div className="grow">
                 <div className="mono">
                   {rule.folder}
-                  {isFallback ? <span className="faint"> · everything else</span> : null}
+                  {isFallback ? (
+                    <span className="faint">
+                      <FormattedMessage id="folders.row.everythingElseSuffix" />
+                    </span>
+                  ) : null}
                 </div>
                 <div className="dim" style={{ marginTop: 2 }}>
-                  {rule.profile.name || <span className="faint">no name</span>}
+                  {rule.profile.name || (
+                    <span className="faint">
+                      <FormattedMessage id="folders.noName" />
+                    </span>
+                  )}
                   {' · '}
-                  {rule.profile.email || <span className="faint">no email</span>}
+                  {rule.profile.email || (
+                    <span className="faint">
+                      <FormattedMessage id="folders.noEmail" />
+                    </span>
+                  )}
                 </div>
               </div>
 
               <span className={key ? 'chip key' : 'chip none'}>
                 <Icon name="key" size={13} />
-                {key?.label ?? 'no key'}
+                {key?.label ?? intl.formatMessage({ id: 'folders.noKey' })}
               </span>
               {own.length > 0 ? <Status status={worst} /> : null}
 
               <button
                 className="btn ghost sm row-action"
-                title="Move earlier"
-                aria-label="Move earlier"
+                title={intl.formatMessage({ id: 'folders.row.moveEarlier' })}
+                aria-label={intl.formatMessage({ id: 'folders.row.moveEarlier' })}
                 disabled={rule.profileIndex === 0}
                 onClick={() => move(rule.profileIndex, -1)}
               >
@@ -272,21 +249,17 @@ export function FoldersView(): ReactNode {
               </button>
               <button
                 className="btn ghost sm row-action"
-                title="Move later"
-                aria-label="Move later"
+                title={intl.formatMessage({ id: 'folders.row.moveLater' })}
+                aria-label={intl.formatMessage({ id: 'folders.row.moveLater' })}
                 disabled={rule.profileIndex === manifest.profiles.length - 1}
                 onClick={() => move(rule.profileIndex, 1)}
               >
                 <Icon name="down" size={15} />
               </button>
-              {/* The only one of the four with no title/aria-label at all —
-                  its icon has no <title> either, so a screen reader had
-                  nothing to announce but "button" for the only way to open
-                  the editor. Matching its three siblings fixes that. */}
               <button
                 className="btn ghost sm row-action"
-                title="Edit this rule"
-                aria-label="Edit this rule"
+                title={intl.formatMessage({ id: 'folders.row.edit' })}
+                aria-label={intl.formatMessage({ id: 'folders.row.edit' })}
                 onClick={() =>
                   onEditingChange(
                     open
@@ -299,8 +272,8 @@ export function FoldersView(): ReactNode {
               </button>
               <button
                 className="btn ghost danger sm row-action"
-                title="Remove this rule"
-                aria-label="Remove this rule"
+                title={intl.formatMessage({ id: 'folders.row.remove' })}
+                aria-label={intl.formatMessage({ id: 'folders.row.remove' })}
                 onClick={() => removeRule(rule.profileIndex)}
               >
                 <Icon name="trash" size={15} />
@@ -320,21 +293,20 @@ export function FoldersView(): ReactNode {
               own
                 .filter((check) => check.status === 'fail')
                 .map((check) => (
-                  // F20: this row's own chip already says "fail" in clay
-                  // one row up (on the rule row's Status chip) — the icon
-                  // here used to render in the default blue duotone
-                  // regardless, which reads as a structural icon rather
-                  // than the same severity. `.row.fail` carries the colour
-                  // down to the icon's `currentColor` front layer and, via
-                  // `.icon.fail .icon-back`, to its tinted back layer too,
-                  // the same two-layer override `.icon.accent` already
-                  // uses for lime — just the clay token instead.
                   <div className="row top fail" key={check.id}>
                     <Icon name="alert" size={15} className="fail" />
                     <div className="grow">
-                      <div>{check.title}</div>
-                      <div className="faint wrap">{check.detail}</div>
-                      {check.fix ? <div className="dim wrap">→ {check.fix}</div> : null}
+                      <div>
+                        <Formatted msg={check.title} />
+                      </div>
+                      <div className="faint wrap">
+                        <Formatted msg={check.detail} />
+                      </div>
+                      {check.fix ? (
+                        <div className="dim wrap">
+                          → <Formatted msg={check.fix} />
+                        </div>
+                      ) : null}
                     </div>
                   </div>
                 ))
@@ -346,10 +318,6 @@ export function FoldersView(): ReactNode {
   )
 }
 
-/**
- * What happens in a folder no rule covers. It is not a separate setting: it is
- * simply whether some rule owns `~`, which keeps one answer in one place.
- */
 function Fallback({
   manifest,
   fallback,
@@ -359,6 +327,7 @@ function Fallback({
   fallback: Profile | undefined
   onChange: (manifest: Manifest) => void
 }): ReactNode {
+  const intl = useIntl()
   const withoutHome = (profiles: Profile[]): Profile[] =>
     profiles
       .map((profile) => ({
@@ -376,15 +345,21 @@ function Fallback({
     onChange({ ...manifest, profiles })
   }
 
+  const noEmail = intl.formatMessage({ id: 'folders.noEmail' })
+
   return (
-    <Card title="Everywhere else" icon="cog" sub="folders no rule covers">
+    <Card
+      title={intl.formatMessage({ id: 'folders.fallback.title' })}
+      icon="cog"
+      sub={intl.formatMessage({ id: 'folders.fallback.sub' })}
+    >
       <div className="card-body">
-        <Field label="Behaviour">
+        <Field label={intl.formatMessage({ id: 'folders.fallback.behaviourLabel' })}>
           <Segmented
             value={fallback ? 'profile' : 'error'}
             options={[
-              { value: 'error', label: 'Refuse to commit' },
-              { value: 'profile', label: 'Use a rule' }
+              { value: 'error', label: intl.formatMessage({ id: 'folders.fallback.refuse' }) },
+              { value: 'profile', label: intl.formatMessage({ id: 'folders.fallback.useRule' }) }
             ]}
             onChange={(mode) => {
               if (mode === 'error') onChange({ ...manifest, profiles: withoutHome(manifest.profiles) })
@@ -398,15 +373,20 @@ function Fallback({
             <select value={fallback.id} onChange={(event) => assign(event.target.value)}>
               {manifest.profiles.map((profile) => (
                 <option key={profile.id} value={profile.id}>
-                  {profile.id} — {profile.email || 'no email'}
+                  {profile.id} — {profile.email || noEmail}
                 </option>
               ))}
             </select>
           ) : null}
           <span className="faint">
-            {fallback
-              ? `Any repository without a more specific rule commits as ${fallback.email || fallback.id}.`
-              : 'git refuses to commit where no rule matches, instead of using whatever identity is around. Repositories outside your home directory are always in this case.'}
+            {fallback ? (
+              <FormattedMessage
+                id="folders.fallback.assigned"
+                values={{ email: fallback.email || fallback.id }}
+              />
+            ) : (
+              <FormattedMessage id="folders.fallback.refused" />
+            )}
           </span>
         </Field>
       </div>

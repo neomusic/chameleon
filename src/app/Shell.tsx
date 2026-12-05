@@ -1,11 +1,14 @@
 import { useEffect, useState, type ReactNode, type UIEvent } from 'react'
+import { useIntl } from 'react-intl'
 import { Outlet, useLocation, useNavigate } from 'react-router'
+import { formatMsg } from '@shared/message'
 import { useAppState } from './AppState'
 import { Dock, type DockEntry } from './Dock'
 import { NAV } from './nav'
-import { Notice, ToolbarSlot } from './ui'
+import { Formatted, Notice, ToolbarSlot } from './ui'
 
 export function Shell(): ReactNode {
+  const intl = useIntl()
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const { fatal, announcement, editing, setEditing, scan, changed, failing, applyDisabled, apply } =
@@ -61,23 +64,29 @@ export function Shell(): ReactNode {
           : item.path === '/changes' && changed > 0
             ? { value: changed, accent: true }
             : undefined
-    return { to: item.path, label: item.label, icon: item.icon, badge }
+    return { to: item.path, label: intl.formatMessage({ id: item.labelId }), icon: item.icon, badge }
   })
+
+  const titleId = NAV.find((item) => item.path === pathname)?.labelId
 
   return (
     <>
       <div aria-live="polite" role="status" className="visually-hidden">
-        {announcement}
+        {announcement ? formatMsg(intl, announcement) : null}
       </div>
 
       <header className={lifted ? 'titlebar lifted' : 'titlebar'} data-tauri-drag-region>
-        <h1 className="titlebar-title">{NAV.find((item) => item.path === pathname)?.label}</h1>
+        <h1 className="titlebar-title">{titleId ? intl.formatMessage({ id: titleId }) : null}</h1>
         <div className="toolbar" ref={setSlot} />
       </header>
 
       <main onScroll={handleScroll}>
         <ToolbarSlot.Provider value={slot}>
-          {fatal ? <Notice kind="fail">{fatal}</Notice> : null}
+          {fatal ? (
+            <Notice kind="fail">
+              <Formatted msg={fatal} />
+            </Notice>
+          ) : null}
           <Outlet />
         </ToolbarSlot.Provider>
       </main>
