@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   defaultProfile,
   findKey,
@@ -72,6 +72,38 @@ export function FoldersView({
   const [pendingDeletes, setPendingDeletes] = useState<PendingDelete[]>([])
   const nextDeleteId = useRef(0)
   const deleteTimers = useRef(new Map<number, ReturnType<typeof setTimeout>>())
+
+  // F19: "Add folder" always inserts its card above the rule list, and an
+  // existing rule's editor expands the row it's already attached to — both
+  // can land outside the viewport if the list happens to be scrolled, at
+  // which point the button or the click looks like it did nothing at all.
+  // Two refs rather than one, because the right thing to scroll into view
+  // is different for the two cases: the "New rule" card does not exist
+  // until the moment it opens, so the whole card is what needs revealing —
+  // but an existing rule's row is (by definition — it was just clicked)
+  // already visible before its editor expands, so scrolling the *whole*
+  // now-much-taller card would move the viewport even when nothing was
+  // actually wrong, dragging a short list's worth of perfectly visible
+  // content around for no reason every time anyone edits a rule. Scrolling
+  // the row itself is a no-op when it's already in view (the common case)
+  // and only engages when the row — not the editor it's about to grow —
+  // was itself sitting near enough to the edge to need it, which is the
+  // literal failure this fixes: a rule so close to the bottom that opening
+  // it gave no visible sign anything had happened.
+  //
+  // Only one of the two is ever relevant at a time, since `editing.index`
+  // names a single card (-1, or one rule), and the effect keys on that
+  // index rather than on `editing` itself so that typing into the open
+  // draft — which replaces `editing` with a new object every keystroke but
+  // keeps the same index — never yanks the scroll position out from under
+  // someone mid-sentence.
+  const editorRef = useRef<HTMLDivElement>(null)
+  const rowRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!editing) return
+    if (editing.index === -1) editorRef.current?.scrollIntoView({ block: 'nearest' })
+    else rowRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [editing?.index])
 
   const commit = (): void => {
     if (!editing) return
@@ -200,16 +232,18 @@ export function FoldersView({
       </p>
 
       {editing?.index === -1 ? (
-        <Card title="New rule" icon="folderOpen">
-          <FolderEditor
-            draft={editing.draft}
-            manifest={manifest}
-            errors={validate(candidate)}
-            onChange={(draft) => onEditingChange({ ...editing, draft })}
-            onSave={commit}
-            onCancel={() => onEditingChange(undefined)}
-          />
-        </Card>
+        <div ref={editorRef}>
+          <Card title="New rule" icon="folderOpen">
+            <FolderEditor
+              draft={editing.draft}
+              manifest={manifest}
+              errors={validate(candidate)}
+              onChange={(draft) => onEditingChange({ ...editing, draft })}
+              onSave={commit}
+              onCancel={() => onEditingChange(undefined)}
+            />
+          </Card>
+        </div>
       ) : null}
 
       {rules.length === 0 ? (
@@ -227,7 +261,7 @@ export function FoldersView({
 
         return (
           <Card key={`${rule.profile.id}:${rule.folder}`}>
-            <div className="row">
+            <div className="row" ref={open ? rowRef : undefined}>
               <Icon name={open ? 'folderOpen' : 'folder'} size={17} />
               <div className="grow">
                 <div className="mono">
@@ -306,8 +340,17 @@ export function FoldersView({
               own
                 .filter((check) => check.status === 'fail')
                 .map((check) => (
-                  <div className="row top" key={check.id}>
-                    <Icon name="alert" size={15} />
+                  // F20: this row's own chip already says "fail" in clay
+                  // one row up (on the rule row's Status chip) — the icon
+                  // here used to render in the default blue duotone
+                  // regardless, which reads as a structural icon rather
+                  // than the same severity. `.row.fail` carries the colour
+                  // down to the icon's `currentColor` front layer and, via
+                  // `.icon.fail .icon-back`, to its tinted back layer too,
+                  // the same two-layer override `.icon.accent` already
+                  // uses for lime — just the clay token instead.
+                  <div className="row top fail" key={check.id}>
+                    <Icon name="alert" size={15} className="fail" />
                     <div className="grow">
                       <div>{check.title}</div>
                       <div className="faint wrap">{check.detail}</div>

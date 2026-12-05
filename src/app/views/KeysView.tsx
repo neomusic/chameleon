@@ -5,7 +5,7 @@ import { createSshKey, listVaults, writePublicKey } from '@lib/onepassword'
 import { paths } from '@lib/paths'
 import type { ImportedKey, Manifest } from '@shared/manifest'
 import type { AgentKey, DiskKey, OnePasswordState } from '@shared/types'
-import { Icon } from '../icons'
+import { Icon, type IconName } from '../icons'
 import { Card, Field, Notice, Rows } from '../ui'
 
 /**
@@ -154,6 +154,17 @@ export function KeysView({
         )}
       </Card>
 
+      {/*
+       * F17: "Imported" above is the answer to *what keys do I have* — the
+       * one thing every visit to this screen needs — so it keeps full card
+       * weight and opens first. A private key sitting unencrypted in
+       * ~/.ssh, by contrast, is never just furniture: it is reported here
+       * precisely because something about it may need fixing, so it gets
+       * the next slot and the security-notice treatment rather than the
+       * same quiet card chrome as everything below it.
+       */}
+      <DiskKeys disk={disk} />
+
       <Card
         title="Available in your agent"
         icon="download"
@@ -188,10 +199,63 @@ export function KeysView({
         )}
       </Card>
 
+      {/*
+       * Everything below this line is administrative: tools you reach for
+       * occasionally, not an answer this screen needs to shout on arrival.
+       * "Create a key in 1Password" is closed by default — a multi-field
+       * form nobody needs most visits — while "Vaults the agent serves"
+       * stays open: it is a short, already-glanceable list, not a form, and
+       * has nothing to gain from one more click.
+       */}
       <OnePassword state={onePassword} onCreated={onRefresh} />
       <AgentVaults />
-      <DiskKeys disk={disk} />
     </>
+  )
+}
+
+/**
+ * F17: the administrative wrapper for a card that does not need to be open
+ * at full size the instant this screen loads. Reuses `.card`/`.card-head`
+ * verbatim — same icon, title and sub as every other card — the only
+ * difference is the header doubles as a native `<summary>`, closed by
+ * default, the same disclosure ChangesView's file list already relies on.
+ * The native marker is hidden and replaced with a small chevron for the
+ * same reason `details.file` hides it elsewhere: this app draws its own
+ * iconography rather than leaning on the browser's triangle. The action
+ * slot (Refresh, Load vaults) stops its own click from reaching the
+ * `<summary>`, so pressing it fires the button without also toggling the
+ * card shut.
+ */
+function Administrative({
+  title,
+  icon,
+  sub,
+  action,
+  children
+}: {
+  title: string
+  icon: IconName
+  sub?: string
+  action?: ReactNode
+  children: ReactNode
+}): ReactNode {
+  return (
+    <section className="card">
+      <details className="admin">
+        <summary className="card-head">
+          <Icon name={icon} size={16} />
+          <h2>{title}</h2>
+          {sub ? <span className="sub">{sub}</span> : null}
+          {action ? (
+            <span style={{ marginLeft: 'auto' }} onClick={(event) => event.stopPropagation()}>
+              {action}
+            </span>
+          ) : null}
+          <Icon name="down" size={14} className="chevron" />
+        </summary>
+        {children}
+      </details>
+    </section>
   )
 }
 
@@ -236,7 +300,7 @@ function OnePassword({
   }
 
   return (
-    <Card
+    <Administrative
       title="Create a key in 1Password"
       icon="lock"
       sub={state.account}
@@ -322,7 +386,7 @@ function OnePassword({
           </p>
         ) : null}
       </div>
-    </Card>
+    </Administrative>
   )
 }
 
@@ -418,32 +482,50 @@ function AgentVaults(): ReactNode {
   )
 }
 
+/**
+ * F17: this used to be a `Card` — the same chrome as "Imported" one slot up
+ * — reporting private key material sitting unencrypted in ~/.ssh, with a
+ * `fail` chip on any key git has already committed to a repository,
+ * meaning the secret is no longer just "at risk" but already out. Nothing
+ * here said so at a glance. `Notice` already carries a clay border for
+ * exactly this reason, so this is a matter of using it rather than
+ * building anything new: `warn` for keys merely sitting on disk, escalated
+ * to `fail` the moment one of them is also tracked by git — the same two
+ * severities the chip below already draws on, just reaching the card
+ * around it too. When there is nothing to report, this renders nothing:
+ * an empty warning is still a warning-shaped thing taking up a slot on a
+ * screen that is trying to have exactly one, and there is no clean disk to
+ * announce the way there's a "0 not imported" to announce above.
+ */
 function DiskKeys({ disk }: { disk: DiskKey[] }): ReactNode {
   const privates = disk.filter((key) => key.isPrivate)
-  if (privates.length === 0) {
-    return (
-      <Card title="On disk" icon="shield" sub="~/.ssh holds public keys only">
-        <div className="card-body faint">No private keys lying around.</div>
-      </Card>
-    )
-  }
+  if (privates.length === 0) return null
+
+  const tracked = privates.filter((key) => key.trackedInRepo)
+  const kind = tracked.length > 0 ? 'fail' : 'warn'
 
   return (
-    <Card title="Private keys on disk" icon="warn" sub={`${privates.length} found`}>
-      <Rows>
+    <Notice kind={kind}>
+      <strong>
+        {privates.length} private key{privates.length === 1 ? '' : 's'} on disk, unencrypted
+        {tracked.length > 0
+          ? `, ${tracked.length} of them already tracked by git`
+          : ''}
+        .
+      </strong>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
         {privates.map((key) => (
-          <div className="row" key={key.path}>
-            <Icon name="warn" size={16} />
-            <span className="grow mono wrap">{key.path}</span>
+          <div className="inline" key={key.path} style={{ justifyContent: 'space-between' }}>
+            <span className="mono wrap">{key.path}</span>
             {key.trackedInRepo ? <span className="chip fail">tracked by git</span> : null}
           </div>
         ))}
-      </Rows>
-      <div className="card-body faint">
+      </div>
+      <p className="faint" style={{ margin: '10px 0 0' }}>
         Import them into 1Password and delete the files. Deleting a private key locally does not
         revoke it: if it is still registered on the server it stays a valid credential.
-      </div>
-    </Card>
+      </p>
+    </Notice>
   )
 }
 

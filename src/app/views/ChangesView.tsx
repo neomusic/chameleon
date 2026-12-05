@@ -1,7 +1,52 @@
 import { useState, type ReactNode } from 'react'
-import type { ApplyOutcome, BackupIndex, GeneratePlan } from '@shared/types'
+import type { ApplyOutcome, BackupIndex, FilePlan, GeneratePlan } from '@shared/types'
 import { Icon } from '../icons'
 import { Card, Diff, Empty, Notice, Rows, short, Switch, Toolbar } from '../ui'
+
+/**
+ * F18: a plain-language lead for the file list, built only from what
+ * `GeneratePlan`/`FilePlan` (src/shared/types.ts) actually contain — a
+ * count of changed files, how many of those are confined to the region
+ * between markers versus rewritten whole, and whether anything is being
+ * removed, which in this plan means leftover identity files (`orphans`),
+ * the only "removal" concept `GeneratePlan` carries. Nothing here is
+ * inferred from the diff text itself: every number comes straight off the
+ * plan Apply is about to act on.
+ */
+function summarizePlan(plan: GeneratePlan, changed: FilePlan[]): string {
+  const confined = changed.filter((file) => file.confined).length
+  const whole = changed.length - confined
+  const parts: string[] = []
+  if (confined > 0) parts.push(`${confined} confined to the region between markers`)
+  if (whole > 0) parts.push(`${whole} replaced outright`)
+
+  const fileWord = changed.length === 1 ? 'file' : 'files'
+  let summary = `${changed.length} ${fileWord} will change`
+  if (parts.length > 0) summary += ` — ${parts.join(', ')}`
+  summary += '.'
+
+  summary +=
+    plan.orphans.length > 0
+      ? ` ${plan.orphans.length} leftover identity file${plan.orphans.length === 1 ? '' : 's'} can also be removed, below.`
+      : ' Nothing is being removed.'
+
+  return summary
+}
+
+/**
+ * F18: `createTwoFilesPatch` (src/lib/apply.ts) always opens a diff with an
+ * `Index: <path>` line and a row of `=` characters — borrowed from `diff
+ * -u`'s multi-file format, where those two lines are how you tell one
+ * file's hunk apart from the next in a combined stream. Every diff here
+ * already sits under its own summary row naming the same path, so the two
+ * lines are pure repetition. Stripped here, in the view, rather than in
+ * `src/lib/` — the diff string itself is unchanged, since `apply-test`'s
+ * terminal harness and everything else that reads `FilePlan.diff` still
+ * needs the untouched version.
+ */
+function stripDiffHeader(diff: string): string {
+  return diff.replace(/^Index: [^\n]*\n=+\n/, '')
+}
 
 export function ChangesView({
   plan,
@@ -27,6 +72,16 @@ export function ChangesView({
   onAnnounce: (message: string) => void
 }): ReactNode {
   const changed = plan?.files.filter((file) => file.changed) ?? []
+
+  // F18: which files' diffs are expanded, tracked here instead of left to
+  // each <details> to manage on its own — that's what lets "Expand all" /
+  // "Collapse all" act on all seven at once rather than requiring seven
+  // individual clicks. A plain Set of paths rather than one "all open"
+  // flag, because a file toggled open or shut by hand (clicking its own
+  // summary) has to be reflected individually too; the <details> below is
+  // a controlled component precisely so that single click and the two
+  // bulk buttons stay in sync with each other.
+  const [openFiles, setOpenFiles] = useState<Set<string>>(new Set())
 
   // Which backup, if any, is mid-confirmation. One click on a backup's
   // "Restore" only opens this; a second, separate click on the button that
@@ -77,16 +132,52 @@ export function ChangesView({
         </Notice>
       ) : null}
 
-      <Card title="Files" icon="pencil" sub={`${changed.length} of ${plan?.files.length ?? 0}`}>
+      <Card
+        title="Files"
+        icon="pencil"
+        sub={`${changed.length} of ${plan?.files.length ?? 0}`}
+        action={
+          changed.length > 1 ? (
+            <div className="toolbar">
+              <button
+                className="btn ghost sm"
+                onClick={() => setOpenFiles(new Set(changed.map((file) => file.path)))}
+              >
+                Expand all
+              </button>
+              <button className="btn ghost sm" onClick={() => setOpenFiles(new Set())}>
+                Collapse all
+              </button>
+            </div>
+          ) : null
+        }
+      >
         {plan === undefined ? (
           <Empty>Comparing your settings against what's on disk…</Empty>
         ) : changed.length === 0 ? (
           <Empty>Everything on disk already matches your settings.</Empty>
         ) : (
-          plan.files
-            .filter((file) => file.changed)
-            .map((file) => (
-              <details className="file" key={file.path}>
+          <>
+            <div className="card-body">
+              <p className="dim" style={{ margin: 0 }}>
+                {summarizePlan(plan, changed)}
+              </p>
+            </div>
+            {changed.map((file) => (
+              <details
+                className="file"
+                key={file.path}
+                open={openFiles.has(file.path)}
+                onToggle={(event) => {
+                  const isOpen = event.currentTarget.open
+                  setOpenFiles((current) => {
+                    const next = new Set(current)
+                    if (isOpen) next.add(file.path)
+                    else next.delete(file.path)
+                    return next
+                  })
+                }}
+              >
                 <summary>
                   <Icon name="pencil" size={15} />
                   <span className="mono grow">{short(file.path)}</span>
@@ -102,9 +193,10 @@ export function ChangesView({
                     where they are.
                   </div>
                 ) : null}
-                <Diff text={file.diff} />
+                <Diff text={stripDiffHeader(file.diff)} />
               </details>
-            ))
+            ))}
+          </>
         )}
       </Card>
 

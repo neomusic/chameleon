@@ -119,6 +119,20 @@ input {
   opacity: 0.35;
 }
 
+/*
+ * F20: a failing check's own `alert` icon used to render in the default
+ * blue duotone regardless of status — structural colouring, on a row
+ * whose chip one line up already says `fail` in clay. This is the same
+ * two-layer override `.icon.accent` uses above, just reaching for
+ * `--fail` instead of `--lime`: the back layer gets an explicit fill,
+ * and the front layer's `fill: currentColor` (set in `.icon-front` above)
+ * picks up `color: var(--fail)` from `.row.fail` around it for free.
+ */
+.icon.fail .icon-back {
+  fill: var(--fail);
+  opacity: 0.35;
+}
+
 /* ---------- window chrome ---------- */
 
 /*
@@ -244,6 +258,40 @@ main {
   padding: 13px 14px;
 }
 
+/*
+ * F17: Keys' administrative cards ("Create a key in 1Password") don't need
+ * to be open the instant the screen loads, so their `.card-head` doubles as
+ * a native `<summary>` instead — the same disclosure `details.file` below
+ * already uses for the diff list, just wrapping a whole card instead of a
+ * single row. The native marker is hidden for the same reason: this app
+ * draws its own iconography rather than leaning on the browser's triangle.
+ * A small chevron takes its place, the one thing a standalone card header
+ * needs that a row in a list doesn't — list context alone is enough to
+ * read a file row as clickable, but a lone, header-shaped block needs its
+ * own "this opens" cue.
+ */
+details.admin > summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+details.admin > summary::-webkit-details-marker {
+  display: none;
+}
+
+details.admin > summary:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--blue) 22%, transparent);
+}
+
+details.admin > summary .chevron {
+  transition: transform 160ms ease;
+}
+
+details.admin[open] > summary .chevron {
+  transform: rotate(180deg);
+}
+
 .rows > * + * {
   border-top: 1px solid var(--line);
 }
@@ -271,6 +319,18 @@ main {
 
 .row.clickable:hover {
   background: var(--surface-2);
+}
+
+/*
+ * F20: carries the fail status colour down into a failing check's detail
+ * row on Folders. Text that already sets its own colour (`.faint`, `.dim`)
+ * is unaffected — only the plain title text and, via `currentColor`, the
+ * icon's front layer pick this up — which is deliberate: the secondary
+ * lines (detail, fix) stay legible grey, same as a `.notice`'s body text
+ * does next to its own kind-coloured heading.
+ */
+.row.fail {
+  color: var(--fail);
 }
 
 .grow {
@@ -799,11 +859,22 @@ details.file > summary:focus-visible {
  * knobs that don't touch that: a touch smaller, and tracked a little tighter
  * so the monospace characters sit closer without losing their alignment
  * with one another.
+ *
+ * F18: a single expanded diff used to have no ceiling at all — the longest
+ * file here (a confined region plus three lines of context either side)
+ * ran past 1000px and pushed every other file in the list off the bottom of
+ * the viewport. 320px holds a dozen or so lines before scrolling takes
+ * over, comfortably under the 600px viewport floor this app already
+ * measures against, and the diff scrolls on its own axis: opening a second
+ * file while the first is still expanded never costs you your place in
+ * either one.
  */
 pre.diff {
   margin: 0;
   padding: 12px 14px;
   overflow-x: auto;
+  overflow-y: auto;
+  max-height: 320px;
   background: var(--surface-0);
   font-family: var(--mono);
   font-size: 11px;
