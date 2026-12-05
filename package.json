@@ -15,7 +15,7 @@
     "selftest": "tsx scripts/selftest.ts",
     "apply-test": "tsx scripts/apply-test.ts",
     "test:rust": "cd src-tauri && cargo test --lib",
-    "icon": "tsx scripts/make-icon.ts && tauri icon src-tauri/icons/source.png",
+    "icon": "tsx scripts/make-icon.ts",
     "shots": "tsx scripts/make-shots.ts"
   },
   "dependencies": {

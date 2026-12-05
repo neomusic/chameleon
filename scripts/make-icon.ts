@@ -20,7 +20,7 @@
  *   npm run icon
  */
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -75,5 +75,15 @@ writeFileSync(svg, svgText)
 execFileSync('qlmanage', ['-t', '-s', String(SIZE), '-o', work, svg], { stdio: 'ignore' })
 copyFileSync(join(work, 'logo.svg.png'), 'src-tauri/icons/source.png')
 
-console.log(`src-tauri/icons/source.png — ${SIZE}×${SIZE}, viewBox ${square}`)
-console.log('now run: npx tauri icon src-tauri/icons/source.png')
+execFileSync('node_modules/.bin/tauri', ['icon', 'src-tauri/icons/source.png'], {
+  stdio: 'ignore'
+})
+
+/* `tauri icon` writes every platform it knows and has no way to ask for
+   fewer. This app is desktop only, so the phone sets go straight back out. */
+for (const mobile of ['android', 'ios']) {
+  rmSync(join('src-tauri/icons', mobile), { recursive: true, force: true })
+}
+
+console.log(`src-tauri/icons — from new_logo.svg, viewBox ${square}`)
+console.log('docs/logo.svg — same mark, corners cut for the README')
