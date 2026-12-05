@@ -1,5 +1,7 @@
 import { createTwoFilesPatch } from 'diff'
-import { manifestSchema, type Manifest } from '@shared/manifest'
+import { getIntl } from '@i18n/intl'
+import { formatMsg, LocalizedError, messageOf, type Msg } from '@shared/message'
+import { manifestSchema, msgFromIssue, type Manifest } from '@shared/manifest'
 import type { ApplyOutcome, BackupEntry, BackupIndex, FilePlan, GeneratePlan } from '@shared/types'
 import { absorbIncludeIfSections, absorbSshBlocks, type AbsorbResult } from './absorb'
 import { renderAllowedSigners } from './generate/allowedSigners'
@@ -21,36 +23,25 @@ import {
 } from './paths'
 import { basename, joinPath } from './pathutil'
 
-/** Name of the file describing what a backup folder contains. */
 const INDEX_FILE = 'index.json'
 
-/**
- * Renders every file the manifest implies and diffs it against disk. Writes
- * nothing: this is what the UI shows before asking for confirmation.
- */
 export async function planFiles(input: Manifest): Promise<GeneratePlan> {
-  const blockers: string[] = []
+  const blockers: Msg[] = []
 
   const parsed = manifestSchema.safeParse(input)
   if (!parsed.success) {
-    return {
-      files: [],
-      orphans: [],
-      blockers: parsed.error.issues.map(
-        (issue) => `${issue.path.join('.') || 'manifest'}: ${issue.message}`
-      )
-    }
+    return { files: [], orphans: [], blockers: parsed.error.issues.map(msgFromIssue) }
   }
   const manifest = parsed.data
 
-  // A manifest is a plain JSON file that could have been hand-edited, so every
-  // path it names is checked before it can steer a write.
+  // The manifest is hand-editable JSON, so every path it names is validated
+  // before it can steer a write.
   for (const profile of manifest.profiles) {
     for (const folder of profile.folders) {
       try {
         assertInsideHome(folder, `folder of rule "${profile.id}"`)
       } catch (error) {
-        blockers.push((error as Error).message)
+        blockers.push(messageOf(error))
       }
     }
   }
@@ -60,15 +51,13 @@ export async function planFiles(input: Manifest): Promise<GeneratePlan> {
       try {
         assertInsideHome(keyPath, `path of key "${key.label}"`)
       } catch (error) {
-        blockers.push((error as Error).message)
+        blockers.push(messageOf(error))
       }
     }
   }
 
   const files: FilePlan[] = []
 
-  // Everything the ssh aliases and the host locks cover: a Host block outside
-  // the managed region matching one of these is ours and gets pulled in.
   const ownedHosts = new Set<string>([
     ...manifest.profiles.map((profile) => profile.alias),
     ...manifest.lockedHosts
@@ -81,7 +70,10 @@ export async function planFiles(input: Manifest): Promise<GeneratePlan> {
       )
     )
   } catch (error) {
-    blockers.push(`${contractHome(paths.sshConfig)}: ${(error as Error).message}`)
+    blockers.push({
+      id: 'apply.blocker.inFile',
+      values: { path: contractHome(paths.sshConfig), problem: messageOf(error) }
+    })
   }
 
   try {
@@ -89,7 +81,10 @@ export async function planFiles(input: Manifest): Promise<GeneratePlan> {
       await planConfined(paths.gitconfig, renderGitConfig(manifest), absorbIncludeIfSections)
     )
   } catch (error) {
-    blockers.push(`${contractHome(paths.gitconfig)}: ${(error as Error).message}`)
+    blockers.push({
+      id: 'apply.blocker.inFile',
+      values: { path: contractHome(paths.gitconfig), problem: messageOf(error) }
+    })
   }
 
   for (const profile of manifest.profiles) {
@@ -101,39 +96,39 @@ export async function planFiles(input: Manifest): Promise<GeneratePlan> {
   return { files, blockers, orphans: await findOrphans(manifest) }
 }
 
-/**
- * Writes the plan. Refuses outright if the plan has blockers: a half-applied
- * identity setup is worse than none.
- *
- * Every file that changes is copied into a timestamped backup folder first,
- * together with an index recording whether the file existed at all. That
- * distinction is what lets a restore undo a *creation* as well as an edit.
- */
 export async function applyPlan(
   plan: GeneratePlan,
   options: { removeOrphans?: boolean } = {}
 ): Promise<ApplyOutcome> {
   if (plan.blockers.length > 0) {
-    throw new Error(`refusing to write, the plan is blocked:\n  ${plan.blockers.join('\n  ')}`)
+    const intl = getIntl()
+    const blockers = plan.blockers.map((blocker) => formatMsg(intl, blocker)).join('\n  ')
+    throw new LocalizedError(
+      { id: 'error.apply.blocked', values: { blockers } },
+      `refusing to write, the plan is blocked:\n  ${blockers}`
+    )
   }
 
   const changed = plan.files.filter((file) => file.changed)
   const orphans = options.removeOrphans === true ? plan.orphans : []
   if (changed.length === 0 && orphans.length === 0) {
-    throw new Error('nothing to write: the files already match the manifest')
+    throw new LocalizedError(
+      { id: 'error.apply.nothingToWrite' },
+      'nothing to write: the files already match the manifest'
+    )
   }
 
   const id = timestamp()
   const backupDir = joinPath(paths.backupsDir, id)
   const entries: BackupEntry[] = []
 
-  // Back everything up before touching anything, so a failure halfway through
-  // still leaves a complete set to restore from rather than a partial one.
   for (const file of changed) {
     const name = flatten(file.path)
     if (file.before !== '') {
       await io().writeText(joinPath(backupDir, name), file.before)
     }
+    // `existed` is what lets restoreBackup() undo a file creation, not just
+    // a content change: a restore deletes it again instead of blanking it.
     entries.push({ path: file.path, backup: name, existed: file.before !== '', removed: false })
   }
   for (const orphan of orphans) {
@@ -148,8 +143,6 @@ export async function applyPlan(
 
   const written: string[] = []
   for (const file of changed) {
-    // No explicit mode: an existing file keeps its permissions and a new one
-    // gets the default. These are config files the user already owns.
     await io().writeText(file.path, file.after)
     written.push(file.path)
   }
@@ -163,7 +156,6 @@ export async function applyPlan(
   return { written, removed, backupId: id, backupDir }
 }
 
-/** Backup sets on disk, newest first. */
 export async function listBackups(): Promise<BackupIndex[]> {
   let dirs: string[]
   try {
@@ -179,17 +171,11 @@ export async function listBackups(): Promise<BackupIndex[]> {
     try {
       const raw = await io().readText(joinPath(paths.backupsDir, dir, INDEX_FILE))
       found.push(JSON.parse(raw) as BackupIndex)
-    } catch {
-      // A folder without a readable index is not a backup worth offering.
-    }
+    } catch {}
   }
   return found.sort((a, b) => b.id.localeCompare(a.id))
 }
 
-/**
- * Puts a backup back. Files that did not exist beforehand are deleted again
- * rather than left behind, so a restore really is the inverse of the apply.
- */
 export async function restoreBackup(id: string): Promise<{ restored: string[]; deleted: string[] }> {
   const raw = await io().readText(joinPath(paths.backupsDir, id, INDEX_FILE))
   const index = JSON.parse(raw) as BackupIndex
@@ -202,9 +188,7 @@ export async function restoreBackup(id: string): Promise<{ restored: string[]; d
       try {
         await io().removeFile(entry.path)
         deleted.push(entry.path)
-      } catch {
-        // Already gone: nothing to undo.
-      }
+      } catch {}
       continue
     }
     const content = await io().readText(joinPath(paths.backupsDir, id, entry.backup))
@@ -215,7 +199,6 @@ export async function restoreBackup(id: string): Promise<{ restored: string[]; d
   return { restored, deleted }
 }
 
-/** `/Users/me/.ssh/config` -> `.ssh_config` */
 function flatten(path: string): string {
   return contractHome(path).replace(/^~\//, '').replace(/\//g, '_')
 }
@@ -229,10 +212,6 @@ function timestamp(): string {
   )
 }
 
-/**
- * A file we share with the user: hand-written blocks we now own are absorbed,
- * then only the managed region is replaced. Everything else is left alone.
- */
 async function planConfined(
   path: string,
   block: string,
@@ -242,16 +221,11 @@ async function planConfined(
   const split = splitAroundRegion(before)
 
   if (!split.hadRegion) {
-    // First time: absorb across the whole file, then place the region where it
-    // will actually take effect (above any catch-all Host).
     const whole = absorb(before)
     const { content } = spliceManagedRegion(whole.content, block)
     return makePlan(path, before, ensureTrailingNewline(content), true, whole.absorbed)
   }
 
-  // Afterwards: only the parts the user owns are absorbed, and the region is
-  // replaced wholesale. Touching the region here is what used to make a second
-  // apply keep shifting blank lines.
   const head = absorb(split.head)
   const tail = absorb(split.tail)
   const content = assembleAroundRegion(head.content, block, tail.content)
@@ -262,7 +236,6 @@ function ensureTrailingNewline(content: string): string {
   return content.endsWith('\n') ? content : `${content}\n`
 }
 
-/** A file we own end to end. */
 async function planWholeFile(path: string, content: string): Promise<FilePlan> {
   const before = await readOrEmpty(path)
   return makePlan(path, before, content, false, [])
@@ -298,11 +271,6 @@ async function readOrEmpty(path: string): Promise<string> {
   }
 }
 
-/**
- * ident-*.gitconfig files whose identity no longer exists. Left alone they are
- * harmless -- nothing includes them -- but they are confusing, and a stale one
- * that gets re-referenced by hand would reintroduce an identity silently.
- */
 async function findOrphans(manifest: Manifest): Promise<string[]> {
   const known = new Set(manifest.profiles.map((profile) => basename(identFile(profile.id))))
   try {

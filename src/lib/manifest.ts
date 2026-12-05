@@ -1,11 +1,12 @@
-import { manifestSchema, type Manifest } from '@shared/manifest'
+import { getIntl } from '@i18n/intl'
+import { formatMsg, LocalizedError, type Msg } from '@shared/message'
+import { manifestSchema, msgFromIssue, type Manifest } from '@shared/manifest'
 import { io } from './io'
 import { paths } from './paths'
 
 export interface LoadedManifest {
   manifest: Manifest
   path: string
-  /** false when the file does not exist yet and the caller should import. */
   existed: boolean
 }
 
@@ -21,7 +22,10 @@ export async function loadManifest(): Promise<LoadedManifest> {
 
   const parsed = manifestSchema.safeParse(JSON.parse(raw) as unknown)
   if (!parsed.success) {
-    throw new Error(
+    const intl = getIntl()
+    const issues = parsed.error.issues.map((issue) => formatMsg(intl, msgFromIssue(issue))).join('; ')
+    throw new LocalizedError(
+      { id: 'manifest.invalid', values: { path: paths.manifest, issues } },
       `${paths.manifest} is not a valid manifest:\n${parsed.error.issues
         .map((issue) => `  ${issue.path.join('.') || 'manifest'}: ${issue.message}`)
         .join('\n')}`
@@ -33,19 +37,12 @@ export async function loadManifest(): Promise<LoadedManifest> {
 
 export async function saveManifest(manifest: Manifest): Promise<void> {
   const parsed = manifestSchema.parse(manifest)
-  // The Rust side creates missing parent directories, so there is no mkdir
-  // step here. 0600 because the manifest names accounts and key files.
   await io().writeText(paths.manifest, `${JSON.stringify(parsed, null, 2)}\n`, 0o600)
 }
 
-export function validateManifest(manifest: unknown): { ok: boolean; errors: string[] } {
+export function validateManifest(manifest: unknown): { ok: boolean; errors: Msg[] } {
   const parsed = manifestSchema.safeParse(manifest)
   return parsed.success
     ? { ok: true, errors: [] }
-    : {
-        ok: false,
-        errors: parsed.error.issues.map(
-          (issue) => `${issue.path.join('.') || 'manifest'}: ${issue.message}`
-        )
-      }
+    : { ok: false, errors: parsed.error.issues.map(msgFromIssue) }
 }

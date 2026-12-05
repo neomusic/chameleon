@@ -1,20 +1,12 @@
+import { LocalizedError } from '@shared/message'
 import type { AgentKey, DiskKey, OnePasswordState } from '@shared/types'
 import { io } from './io'
 import { contractHome, expandHome, paths } from './paths'
 import { extname, joinPath } from './pathutil'
 import { fingerprintOf, readPublicKeyBlob } from './publicKey'
 
-/**
- * Privileged `op` calls raise a Touch ID prompt and then wait for a human, so
- * they get a generous budget. Killing them early makes approval impossible.
- */
 const APPROVAL_TIMEOUT_MS = 120_000
 
-/**
- * Keys the 1Password SSH agent is serving. This half of the integration needs
- * no sign-in and no `op`, and the agent puts the item title in the key
- * comment, which is how a public key file is tied back to its vault item.
- */
 export async function listAgentKeys(): Promise<AgentKey[]> {
   const result = await io().run('ssh-add', ['-L'], {
     timeoutMs: 5_000,
@@ -36,14 +28,6 @@ export async function listAgentKeys(): Promise<AgentKey[]> {
   return keys
 }
 
-/**
- * Is `op` usable?
- *
- * Probed with `op account list`, which reads local configuration and never
- * prompts. `op whoami` is the obvious candidate and the wrong one: it answers
- * "account is not signed in" whenever no session is open, which with the
- * desktop integration is the normal state until the first privileged call.
- */
 export async function onePasswordState(): Promise<OnePasswordState> {
   const accounts = await io().run('op', ['account', 'list', '--format=json'], { timeoutMs: 6_000 })
 
@@ -51,11 +35,11 @@ export async function onePasswordState(): Promise<OnePasswordState> {
     return {
       available: false,
       reason: 'not-installed',
-      hint: 'Install it with: brew install 1password-cli'
+      hint: { id: 'hint.onePassword.notInstalled' }
     }
   }
   if (accounts.timedOut) {
-    return { available: false, reason: 'timeout', hint: 'op did not answer in time.' }
+    return { available: false, reason: 'timeout', hint: { id: 'hint.onePassword.timeout' } }
   }
 
   const parsed = parseJson<{ email?: string; url?: string }[]>(accounts.stdout) ?? []
@@ -64,7 +48,7 @@ export async function onePasswordState(): Promise<OnePasswordState> {
     return {
       available: false,
       reason: 'not-configured',
-      hint: 'Turn on 1Password → Settings → Developer → "Connect with 1Password CLI".'
+      hint: { id: 'hint.onePassword.notConfigured' }
     }
   }
 
@@ -79,16 +63,10 @@ export async function listVaults(): Promise<string[]> {
 export interface CreatedKey {
   title: string
   vault: string
-  /** `<type> <blob>`, ready to write to a .pub file. */
   publicKey: string
   fingerprint: string
 }
 
-/**
- * Creates an SSH key inside 1Password. The private half is generated there and
- * never touches this disk; only the public half is written out, for
- * IdentityFile to point at.
- */
 export async function createSshKey(options: {
   title: string
   vault: string
@@ -115,7 +93,12 @@ export async function createSshKey(options: {
   }>(stdout)
 
   const publicKey = item?.fields?.find((field) => field.id === 'public_key')?.value
-  if (!publicKey) throw new Error('the new item has no public key field')
+  if (!publicKey) {
+    throw new LocalizedError(
+      { id: 'error.onePassword.noPublicKeyField' },
+      'the new item has no public key field'
+    )
+  }
 
   const [type, blob] = publicKey.trim().split(/\s+/)
   return {
@@ -126,7 +109,6 @@ export async function createSshKey(options: {
   }
 }
 
-/** Writes a public key where IdentityFile can reach it. */
 export async function writePublicKey(
   fileName: string,
   publicKey: string,
@@ -137,7 +119,6 @@ export async function writePublicKey(
   return contractHome(path)
 }
 
-/** Key files on disk. Private ones are detected by their header, never read. */
 export async function listDiskKeys(): Promise<DiskKey[]> {
   let names: string[]
   try {
@@ -175,9 +156,20 @@ export async function listDiskKeys(): Promise<DiskKey[]> {
 async function privileged(args: string[]): Promise<string> {
   const result = await io().run('op', args, { timeoutMs: APPROVAL_TIMEOUT_MS })
   if (result.timedOut) {
-    throw new Error('1Password did not answer — was the approval prompt left unanswered?')
+    throw new LocalizedError(
+      { id: 'error.onePassword.approvalTimeout' },
+      '1Password did not answer — was the approval prompt left unanswered?'
+    )
   }
-  if (result.code !== 0) throw new Error(result.stderr.trim() || `op ${args[0]} failed`)
+  if (result.code !== 0) {
+    const stderr = result.stderr.trim()
+    throw stderr
+      ? new LocalizedError({ id: 'error.raw', values: { message: stderr } }, stderr)
+      : new LocalizedError(
+          { id: 'error.onePassword.commandFailed', values: { command: args[0] ?? '' } },
+          `op ${args[0] ?? ''} failed`
+        )
+  }
   return result.stdout
 }
 

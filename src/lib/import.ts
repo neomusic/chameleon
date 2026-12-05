@@ -1,3 +1,4 @@
+import type { Msg } from '@shared/message'
 import type { ImportedKey, Manifest, Profile } from '@shared/manifest'
 import type { AgentKey } from '@shared/types'
 import { io } from './io'
@@ -9,33 +10,24 @@ import { readPublicKeyBlob } from './publicKey'
 
 export interface ImportResult {
   manifest: Manifest
-  /** What had to be inferred, or could not be determined. */
-  notes: string[]
+  notes: Msg[]
 }
 
-/**
- * Builds a manifest from the config already on disk, so the app opens on the
- * real setup instead of an empty state.
- *
- * Reads the includeIf rules in ~/.gitconfig (folders and their precedence),
- * each ident-*.gitconfig (name, email, signing, alias) and ~/.ssh/config
- * (host, key, locked hosts).
- */
 export async function importFromSystem(): Promise<ImportResult> {
-  const notes: string[] = []
+  const notes: Msg[] = []
   const sshBlocks = parseSshConfig(await read(paths.sshConfig))
   const agentKeys = await listAgentKeys()
 
   const rules = readIncludeRules(await read(paths.gitconfig))
-  if (rules.length === 0) notes.push(`no includeIf rules in ${contractHome(paths.gitconfig)}`)
+  if (rules.length === 0) {
+    notes.push({ id: 'import.note.noIncludeIf', values: { path: contractHome(paths.gitconfig) } })
+  }
 
-  // Group folders by the ident file they point at, keeping first-seen order:
-  // that order is the precedence git uses.
   const groups: { id: string; file: string; folders: string[] }[] = []
   for (const rule of rules) {
     const id = /^ident-(.+)\.gitconfig$/.exec(basename(rule.path))?.[1]
     if (!id) {
-      notes.push(`ignored an include with an unexpected name: ${rule.path}`)
+      notes.push({ id: 'import.note.unexpectedInclude', values: { path: rule.path } })
       continue
     }
     const existing = groups.find((group) => group.id === id)
@@ -49,7 +41,7 @@ export async function importFromSystem(): Promise<ImportResult> {
   for (const group of groups) {
     const content = await read(expandHome(group.file))
     if (!content) {
-      notes.push(`${group.file} is referenced by ~/.gitconfig but could not be read`)
+      notes.push({ id: 'import.note.unreadableIdentFile', values: { file: group.file } })
       continue
     }
 
@@ -62,16 +54,16 @@ export async function importFromSystem(): Promise<ImportResult> {
       .find((alias): alias is string => alias !== undefined)
 
     const block = findHostBlock(sshBlocks, aliasFromUrl, get('user', 'signingkey'))
-    if (!block) notes.push(`"${group.id}" has no matching Host block in ~/.ssh/config`)
+    if (!block) notes.push({ id: 'import.note.noHostBlock', values: { id: group.id } })
 
     const host = block?.options['hostname'] ?? hostFromInsteadOf(entries) ?? ''
-    if (!host) notes.push(`"${group.id}" has no hostname yet`)
+    if (!host) notes.push({ id: 'import.note.noHost', values: { id: group.id } })
 
     const key = await importKey(block, agentKeys, keys)
-    if (!key) notes.push(`"${group.id}" has no key: nothing authenticates to it`)
+    if (!key) notes.push({ id: 'import.note.noKey', values: { id: group.id } })
 
     const email = get('user', 'email') ?? ''
-    if (!email) notes.push(`"${group.id}" has no commit email`)
+    if (!email) notes.push({ id: 'import.note.noEmail', values: { id: group.id } })
 
     profiles.push({
       id: group.id,
@@ -107,11 +99,6 @@ function readIncludeRules(gitconfig: string): IncludeRule[] {
     }))
 }
 
-/**
- * Finds the Host block for a profile: by alias when the ident file declares
- * one through insteadOf, otherwise by the key file, which is what ties a
- * hand-written block to its identity.
- */
 function findHostBlock(
   blocks: SshHostBlock[],
   alias: string | undefined,
@@ -134,11 +121,6 @@ function hostFromInsteadOf(entries: GitConfigEntry[]): string | undefined {
   return value ? /^(?:git@|ssh:\/\/git@)([^:/]+)/.exec(value)?.[1] : undefined
 }
 
-/**
- * Records the key a Host block uses, reusing an already-imported one when two
- * profiles share it. A 1Password key is recognised by matching the public key
- * material against the agent, which also recovers the item title.
- */
 async function importKey(
   block: SshHostBlock | undefined,
   agentKeys: AgentKey[],
@@ -152,9 +134,6 @@ async function importKey(
   )
   if (existing) return existing
 
-  // An IdentityFile pointing at a .pub is by definition agent-backed: a public
-  // key alone cannot authenticate. Classifying on that rather than on whether
-  // the agent happens to answer keeps the import stable when it does not.
   const agentBacked = file.endsWith('.pub')
   const blob = await readPublicKeyBlob(agentBacked ? file : `${file}.pub`)
   const match = blob ? agentKeys.find((candidate) => candidate.blob === blob) : undefined
@@ -177,11 +156,6 @@ async function importKey(
   return key
 }
 
-/**
- * Hosts denied any implicit key. Wildcards are not locks, and neither are
- * profile aliases: an alias can legitimately carry `IdentityFile none` when
- * its key was removed, but it is not a canonical host.
- */
 function findLockedHosts(blocks: SshHostBlock[], aliases: Set<string>): string[] {
   const locked = new Set<string>()
   for (const block of blocks) {
