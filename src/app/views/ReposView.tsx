@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
+import { alignRepos } from '@lib/cli'
 import type { RepoScan } from '@shared/types'
 import { Icon } from '../icons'
-import { Card, Empty, Notice, Rows, short, Toolbar } from '../ui'
+import { Card, Empty, Notice, Rows, short, Switch, Toolbar } from '../ui'
 
 export function ReposView({
   scan,
@@ -14,9 +15,52 @@ export function ReposView({
   onRescan: () => void
   busy: boolean
 }): ReactNode {
+  // Whether to pass --locals to the CLI. Off by default: writing into a
+  // repo's local .git/config is a second, separate kind of write (it is
+  // what makes GUI clients that ignore includeIf see the right identity),
+  // and defaulting it on would mean the quieter --apply never gets tried.
+  const [locals, setLocals] = useState(false)
+
+  // The apply state lives here rather than in App.tsx: this screen is the
+  // only consumer of it, and ChangesView's apply flow next door shows the
+  // same shape of state owned by its own view rather than threaded through
+  // props for a single caller.
+  const [applying, setApplying] = useState(false)
+  const [applyError, setApplyError] = useState<string>()
+  const [outcome, setOutcome] = useState<string>()
+
+  const align = async (): Promise<void> => {
+    setApplying(true)
+    setApplyError(undefined)
+    setOutcome(undefined)
+    try {
+      setOutcome(await alignRepos({ locals }))
+      // The CLI just rewrote remotes (and maybe local configs) on disk; the
+      // scan in memory now describes a world that no longer exists. Rescan
+      // so "To align" reflects what's actually true rather than stale rows.
+      onRescan()
+    } catch (problem) {
+      setApplyError((problem as Error).message)
+    } finally {
+      setApplying(false)
+    }
+  }
+
+  const count = scan?.rows.length
+  const alignLabel =
+    count === undefined ? 'Align' : `Align ${count} ${count === 1 ? 'repository' : 'repositories'}`
+
   return (
     <>
       <Toolbar>
+        <button
+          className="btn accent"
+          disabled={busy || applying || !count}
+          onClick={() => void align()}
+        >
+          <Icon name="check" size={15} />
+          {applying ? 'Aligning…' : alignLabel}
+        </button>
         <button className="btn" onClick={onRescan} disabled={busy}>
           <Icon name="refresh" size={15} />
           {busy ? 'Scanning…' : 'Rescan'}
@@ -24,13 +68,30 @@ export function ReposView({
       </Toolbar>
 
       {error ? <Notice kind="fail">{error}</Notice> : null}
+      {applyError ? <Notice kind="fail">{applyError}</Notice> : null}
+      {outcome ? (
+        <Notice kind="ok">
+          {/* One line per repository it touched, so a big alignment run would
+              otherwise push the backup note and the refreshed list off the
+              screen. Capped and scrolled instead. */}
+          <div
+            className="mono wrap"
+            style={{ whiteSpace: 'pre-wrap', maxHeight: 180, overflowY: 'auto' }}
+          >
+            {outcome}
+          </div>
+          <div className="faint" style={{ marginTop: 4 }}>
+            Original remotes were backed up to ~/.config/git/ before anything was rewritten.
+          </div>
+        </Notice>
+      ) : null}
 
       {scan === undefined ? (
         <Card>
           <Empty>
             {busy
               ? 'Walking the home directory, repository by repository…'
-              : "Click Rescan to walk every repository under your home directory, match it to a rule, and see what git-identity would change. Scanning is performed by the git-identity CLI, which this app calls — make sure it's installed first."}
+              : "Click Rescan to walk every repository under your home directory, match it to a rule, and see what git-identity would change, then Align to have the CLI write it. Both are performed by the git-identity CLI, which this app calls — make sure it's installed first."}
           </Empty>
         </Card>
       ) : (
@@ -43,28 +104,53 @@ export function ReposView({
             {scan.rows.length === 0 ? (
               <Empty>Everything already points at the right alias.</Empty>
             ) : (
-              <Rows>
-                {scan.rows.map((row) => (
-                  <div className="row top" key={row.path}>
-                    <Icon name="branch" size={16} />
-                    <div className="grow">
-                      <div className="mono wrap">{short(row.path)}</div>
-                      {row.changes.map((change, index) => (
-                        <div key={index} style={{ marginTop: 3 }}>
-                          <div className="mono wrap" style={{ color: 'var(--fail)' }}>
-                            − {change.from}
-                          </div>
-                          <div className="mono wrap" style={{ color: 'var(--ok)' }}>
-                            + {change.to}
-                          </div>
-                          <span className="chip">{change.tag}</span>
-                        </div>
-                      ))}
+              <>
+                <Rows>
+                  {scan.rows.map((row) => (
+                    <div className="row top" key={row.path}>
+                      <Icon name="branch" size={16} />
+                      <div className="grow">
+                        <div className="mono wrap">{short(row.path)}</div>
+                        {row.changes.map((change, index) => {
+                          // A change reported with writable: false is the
+                          // "local override" case: git-identity will only
+                          // write it when --locals is passed. Without that,
+                          // showing it identically to a remote rewrite that
+                          // is actually about to happen would be a lie by
+                          // omission, so it loses its colour and gains a
+                          // chip saying so until the switch below is on.
+                          const willWrite = change.writable || locals
+                          return (
+                            <div key={index} style={{ marginTop: 3 }}>
+                              <div
+                                className={willWrite ? 'mono wrap' : 'mono wrap faint'}
+                                style={willWrite ? { color: 'var(--fail)' } : undefined}
+                              >
+                                − {change.from}
+                              </div>
+                              <div
+                                className={willWrite ? 'mono wrap' : 'mono wrap faint'}
+                                style={willWrite ? { color: 'var(--ok)' } : undefined}
+                              >
+                                + {change.to}
+                              </div>
+                              <span className="chip">{change.tag}</span>
+                              {willWrite ? null : <span className="chip none">not written</span>}
+                            </div>
+                          )
+                        })}
+                      </div>
+                      <span className="chip key">{row.identityId ?? '?'}</span>
                     </div>
-                    <span className="chip key">{row.identityId ?? '?'}</span>
-                  </div>
-                ))}
-              </Rows>
+                  ))}
+                </Rows>
+                <div className="card-body">
+                  <Switch checked={locals} onChange={setLocals}>
+                    also write into each repo's local config, for GUI clients that ignore
+                    includeIf
+                  </Switch>
+                </div>
+              </>
             )}
           </Card>
 
