@@ -209,31 +209,31 @@ function OnePassword({
           />
         </Field>
         <Field label="Vault">
-          <div className="inline">
-            {vaults ? (
-              <select value={vault} onChange={(event) => setVault(event.target.value)}>
-                <option value="">choose…</option>
-                {vaults.map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <input
-                value={vault}
-                placeholder="Vault name"
-                onChange={(event) => setVault(event.target.value)}
-              />
-            )}
-            <select
-              value={type}
-              onChange={(event) => setType(event.target.value as 'Ed25519' | 'RSA4096')}
-            >
-              <option value="Ed25519">Ed25519</option>
-              <option value="RSA4096">RSA 4096</option>
+          {vaults ? (
+            <select value={vault} onChange={(event) => setVault(event.target.value)}>
+              <option value="">choose…</option>
+              {vaults.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
             </select>
-          </div>
+          ) : (
+            <input
+              value={vault}
+              placeholder="Vault name"
+              onChange={(event) => setVault(event.target.value)}
+            />
+          )}
+        </Field>
+        <Field label="Key type">
+          <select
+            value={type}
+            onChange={(event) => setType(event.target.value as 'Ed25519' | 'RSA4096')}
+          >
+            <option value="Ed25519">Ed25519</option>
+            <option value="RSA4096">RSA 4096</option>
+          </select>
         </Field>
 
         <button
@@ -253,6 +253,15 @@ function OnePassword({
         >
           {busy === 'create' ? 'Waiting for approval…' : 'Create key'}
         </button>
+        {busy === undefined && (title.trim() === '' || vault.trim() === '') ? (
+          <p className="faint" style={{ margin: '6px 0 0' }}>
+            {title.trim() === '' && vault.trim() === ''
+              ? 'Needs a title and a vault before it can create a key.'
+              : title.trim() === ''
+                ? 'Needs a title before it can create a key.'
+                : 'Needs a vault before it can create a key.'}
+          </p>
+        ) : null}
       </div>
     </Card>
   )

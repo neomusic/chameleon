@@ -27,14 +27,18 @@ export function ReposView({
 
       {scan === undefined ? (
         <Card>
-          <Empty>{busy ? 'walking the home directory…' : 'not scanned yet'}</Empty>
+          <Empty>
+            {busy
+              ? 'Walking the home directory, repository by repository…'
+              : "Click Rescan to walk every repository under your home directory, match it to a rule, and see what git-identity would change. Scanning is performed by the git-identity CLI, which this app calls — make sure it's installed first."}
+          </Empty>
         </Card>
       ) : (
         <>
           <Card
             title="To align"
             icon="branch"
-            sub={`${scan.rows.length} · ${scan.alignedCount} fine · ${scan.skippedCount} skipped`}
+            sub={`${scan.rows.length} to update · ${scan.alignedCount} already fine · ${scan.skippedCount} on git-identity's skip list`}
           >
             {scan.rows.length === 0 ? (
               <Empty>Everything already points at the right alias.</Empty>

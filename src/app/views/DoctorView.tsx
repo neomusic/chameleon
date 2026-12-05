@@ -6,7 +6,7 @@ import { Card, Empty, Rows, Status, Toolbar } from '../ui'
 const GROUPS: { status: CheckStatus; title: string; sub: string }[] = [
   { status: 'fail', title: 'Failing', sub: 'wrong right now' },
   { status: 'warn', title: 'Worth knowing', sub: 'deliberate choices worth re-reading' },
-  { status: 'ok', title: 'Passing', sub: '' },
+  { status: 'ok', title: 'Passing', sub: 'already correct' },
   { status: 'skip', title: 'Inconclusive', sub: 'usually a flaky network' }
 ]
 
@@ -30,7 +30,11 @@ export function DoctorView({
 
       {checks.length === 0 ? (
         <Card>
-          <Empty>{busy ? 'running…' : 'not run yet'}</Empty>
+          <Empty>
+            {busy
+              ? 'Running every check against your configuration…'
+              : "Click Run checks to test your configuration against what's actually true on disk, in the agent, and on the server — and see what's wrong, what's worth a second look, and what's already correct."}
+          </Empty>
         </Card>
       ) : (
         GROUPS.map((group) => {
@@ -40,7 +44,7 @@ export function DoctorView({
             <Card
               key={group.status}
               title={group.title}
-              sub={group.sub || `${rows.length}`}
+              sub={`${rows.length} · ${group.sub}`}
               icon="shield"
             >
               <Rows>

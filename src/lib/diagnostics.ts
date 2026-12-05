@@ -61,7 +61,7 @@ async function checkAlias(
   profile: Profile
 ): Promise<{ check: Check; account?: string }> {
   const id = `alias:${profile.id}`
-  const title = 'Alias authenticates'
+  const title = 'Alias authentication'
 
   if (!findKey(manifest, profile.key)) {
     return {
@@ -121,7 +121,7 @@ async function checkSingleKeyOffered(profile: Profile): Promise<Check> {
   const only = lines.find((line) => line.startsWith('identitiesonly '))?.endsWith('yes') ?? false
 
   const id = `identities-only:${profile.id}`
-  const title = 'Offers one key only'
+  const title = 'Keys offered'
 
   if (!only) {
     return make(id, title, 'fail', 'IdentitiesOnly is off: the agent will offer every key it has', {
@@ -143,7 +143,7 @@ async function checkHostLocked(host: string): Promise<Check> {
   })
   const output = `${result.stdout}\n${result.stderr}`
   const id = `locked:${host}`
-  const title = `${host} refuses canonical URLs`
+  const title = `${host} canonical URL lock`
 
   if (/Permission denied/i.test(output)) {
     return make(id, title, 'ok', 'Permission denied (publickey), as intended')
@@ -185,7 +185,7 @@ async function checkKeyRegistered(
   return [
     make(
       `auth-key:${profile.id}`,
-      'Key registered for authentication',
+      'Authentication key registration',
       authKeys === undefined ? 'skip' : authKeys.includes(blob) ? 'ok' : 'fail',
       authKeys === undefined
         ? 'could not reach github.com'
@@ -196,7 +196,7 @@ async function checkKeyRegistered(
     ),
     make(
       `signing-key:${profile.id}`,
-      'Key registered for signing',
+      'Signing key registration',
       signing === undefined ? 'skip' : signingOk ? 'ok' : profile.signing ? 'fail' : 'warn',
       signing === undefined
         ? 'could not reach the GitHub API'
@@ -233,7 +233,7 @@ async function checkAgentServesKeys(manifest: Manifest): Promise<Check[]> {
   const checks: Check[] = []
   for (const { profile, key } of used) {
     const id = `agent-serves:${profile.id}`
-    const title = 'Key is served by the agent'
+    const title = 'Key availability in the agent'
     const blob = await readPublicKeyBlob(key?.publicKeyFile)
 
     if (!blob) {
@@ -275,7 +275,7 @@ async function checkFolderResolution(manifest: Manifest): Promise<Check[]> {
 
   for (const profile of manifest.profiles) {
     const id = `resolve:${profile.id}`
-    const title = 'Folder resolves to this rule'
+    const title = 'Folder resolution'
 
     // includeIf only applies inside a repository: asking git in a plain
     // directory returns nothing, which would look like a broken config.
@@ -361,7 +361,7 @@ async function findRepos(root: string, maxDepth: number): Promise<string[]> {
 /** A Tower profile assigned to a repo overrides includeIf entirely. */
 async function checkTowerProfiles(): Promise<Check> {
   const id = 'tower:profiles'
-  const title = 'No Tower profile overriding git'
+  const title = 'Tower profile overrides'
 
   if (!(await io().exists(paths.towerProfiles))) {
     return make(id, title, 'skip', 'Tower is not installed, or has no profiles')
@@ -391,7 +391,7 @@ async function checkTowerProfiles(): Promise<Check> {
 
 async function checkPrivateKeysOnDisk(): Promise<Check> {
   const id = 'keys:on-disk'
-  const title = 'No private keys on disk'
+  const title = 'Private keys on disk'
   const privates = (await listDiskKeys()).filter((key) => key.isPrivate)
 
   if (privates.length === 0) return make(id, title, 'ok', '~/.ssh holds public keys only')

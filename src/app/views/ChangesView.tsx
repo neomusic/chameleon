@@ -62,7 +62,7 @@ export function ChangesView({
 
       <Card title="Files" icon="pencil" sub={`${changed.length} of ${plan?.files.length ?? 0}`}>
         {plan === undefined ? (
-          <Empty>computing…</Empty>
+          <Empty>Comparing your settings against what's on disk…</Empty>
         ) : changed.length === 0 ? (
           <Empty>Everything on disk already matches your settings.</Empty>
         ) : (
@@ -115,10 +115,14 @@ export function ChangesView({
               <div className="row" key={backup.id}>
                 <Icon name="history" size={16} />
                 <div className="grow">
-                  <div className="mono">{backup.id}</div>
-                  <div className="faint">
-                    {new Date(backup.when).toLocaleString()} · {backup.entries.length} file(s)
+                  <div>
+                    {new Date(backup.when).toLocaleString(undefined, {
+                      dateStyle: 'medium',
+                      timeStyle: 'short'
+                    })}{' '}
+                    · {backup.entries.length} file(s)
                   </div>
+                  <div className="faint mono">{backup.id}</div>
                 </div>
                 <button className="btn sm" disabled={applying} onClick={() => onRestore(backup.id)}>
                   <Icon name="refresh" size={15} />
