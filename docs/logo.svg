@@ -1,5 +1,4 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="64 0 552 552" width="1024" height="1024"><defs><clipPath id="logo-rounded"><rect x="64" y="0" width="552" height="552" rx="123.48"/></clipPath></defs><g clip-path="url(#logo-rounded)">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1024 1024" width="1024" height="1024"><defs><linearGradient id="tile-face" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9ff3e"/><stop offset="1" stop-color="#bfe620"/></linearGradient><filter id="tile-shadow" x="-12%" y="-12%" width="124%" height="124%" color-interpolation-filters="sRGB"><feDropShadow dx="0" dy="14" stdDeviation="15" flood-color="#0a1200" flood-opacity="0.2"/><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0a1200" flood-opacity="0.12"/></filter></defs><path d="M 527.36 0 c 103.834 0 155.751 0 195.41 20.207 a 185.4 185.4 0 0 1 81.023 81.023 c 20.207 39.659 20.207 91.576 20.207 195.41 l 0 230.72 c 0 103.834 0 155.751 -20.207 195.41 a 185.4 185.4 0 0 1 -81.023 81.023 c -39.659 20.207 -91.576 20.207 -195.41 20.207 l -230.72 0 c -103.834 0 -155.751 0 -195.41 -20.207 a 185.4 185.4 0 0 1 -81.023 -81.023 c -20.207 -39.659 -20.207 -91.576 -20.207 -195.41 l 0 -230.72 c 0 -103.834 0 -155.751 20.207 -195.41 a 185.4 185.4 0 0 1 81.023 -81.023 c 39.659 -20.207 91.576 -20.207 195.41 -20.207 Z" transform="translate(100 100)" fill="url(#tile-face)" filter="url(#tile-shadow)"/><svg x="240.08" y="240.08" width="543.84" height="543.84" viewBox="86.328 22.328 507.344 507.344" overflow="visible">
   <defs>
     <clipPath id="clip-path-1">
       <path d="M228.727 101.573 C228.727 135.622 201.125 163.224 167.076 163.224 C133.028 163.224 105.425 135.622 105.425 101.573 C105.425 67.524 133.028 39.922 167.076 39.922 C201.125 39.922 228.727 67.524 228.727 101.573 Z"/>
@@ -11,9 +10,9 @@
       <path d="M574.575 280.511 C574.575 314.56 546.972 342.162 512.924 342.162 C478.875 342.162 451.273 314.56 451.273 280.511 C451.273 246.462 478.875 218.86 512.924 218.86 C546.972 218.86 574.575 246.462 574.575 280.511 Z"/>
     </clipPath>
   </defs>
-  <title>new_logo.svg</title>
+  
   <g id="Layer_2" data-name="Layer 2">
-    <rect x="0" y="0" width="680" height="552" fill="#d4ff24"/>
+    
   </g>
   <g id="Layer_1" data-name="Layer 1">
     <circle cx="340" cy="276" r="230" fill="#d4ff24" display="none"/>
@@ -53,4 +52,4 @@
       <circle cx="512.924" cy="280.511" r="72.177" fill="none" stroke="#1558c9" stroke-width="14"/>
     </g>
   </g>
-</g></svg>
+</svg></svg>
