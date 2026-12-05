@@ -10,7 +10,7 @@ import {
 } from '@shared/manifest'
 import type { Check } from '@shared/types'
 import { Icon } from '../icons'
-import { Card, Field, Notice, Page, Segmented, Status } from '../ui'
+import { Card, Field, Notice, Segmented, Status, Toolbar } from '../ui'
 import { FolderEditor } from './FolderEditor'
 
 export function FoldersView({
@@ -59,10 +59,8 @@ export function FoldersView({
   }
 
   return (
-    <Page
-      title="Folders"
-      lede="Each folder decides who you are when you commit inside it — name, email and SSH key. Rules are recursive and the last matching one wins, so a deeper folder overrides the ones above it."
-      action={
+    <>
+      <Toolbar>
         <button
           className="btn accent"
           onClick={() => setEditing({ index: -1, draft: blankProfile(manifest) })}
@@ -70,8 +68,8 @@ export function FoldersView({
           <Icon name="plus" size={15} />
           Add folder
         </button>
-      }
-    >
+      </Toolbar>
+
       {notes.length > 0 ? (
         <Notice>
           <strong>Imported from the config already on disk.</strong>
@@ -85,7 +83,9 @@ export function FoldersView({
 
       <Fallback manifest={manifest} fallback={fallback} onChange={onChange} />
 
-      <p className="eyebrow">Rules · {rules.length}</p>
+      <p className="eyebrow">
+        Rules · {rules.length} · last match wins
+      </p>
 
       {editing?.index === -1 ? (
         <Card title="New rule" icon="folderOpen">
@@ -203,7 +203,7 @@ export function FoldersView({
           </Card>
         )
       })}
-    </Page>
+    </>
   )
 }
 

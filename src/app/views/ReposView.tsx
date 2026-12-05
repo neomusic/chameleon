@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { RepoScan } from '@shared/types'
 import { Icon } from '../icons'
-import { Card, Empty, Notice, Page, Rows, short } from '../ui'
+import { Card, Empty, Notice, Rows, short, Toolbar } from '../ui'
 
 export function ReposView({
   scan,
@@ -15,16 +15,14 @@ export function ReposView({
   busy: boolean
 }): ReactNode {
   return (
-    <Page
-      title="Repositories"
-      lede="Every repo under your home directory, matched against the folder rules. Writing the alias into the remote URL is what makes GUI clients pick the right key without having to understand includeIf."
-      action={
+    <>
+      <Toolbar>
         <button className="btn" onClick={onRescan} disabled={busy}>
           <Icon name="refresh" size={15} />
           {busy ? 'Scanning…' : 'Rescan'}
         </button>
-      }
-    >
+      </Toolbar>
+
       {error ? <Notice kind="fail">{error}</Notice> : null}
 
       {scan === undefined ? (
@@ -106,6 +104,6 @@ export function ReposView({
           ) : null}
         </>
       )}
-    </Page>
+    </>
   )
 }

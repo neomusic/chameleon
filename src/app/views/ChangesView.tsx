@@ -1,7 +1,7 @@
 import { type ReactNode } from 'react'
 import type { ApplyOutcome, BackupIndex, GeneratePlan } from '@shared/types'
 import { Icon } from '../icons'
-import { Card, Diff, Empty, Notice, Page, Rows, short, Switch } from '../ui'
+import { Card, Diff, Empty, Notice, Rows, short, Switch, Toolbar } from '../ui'
 
 export function ChangesView({
   plan,
@@ -27,10 +27,8 @@ export function ChangesView({
   const changed = plan?.files.filter((file) => file.changed) ?? []
 
   return (
-    <Page
-      title="Changes"
-      lede="What writing your settings back would do. Files you share with the app are only touched between their markers; the rest is left exactly as you wrote it."
-      action={
+    <>
+      <Toolbar>
         <button
           className="btn accent"
           disabled={applying || changed.length === 0 || (plan?.blockers.length ?? 0) > 0}
@@ -39,8 +37,8 @@ export function ChangesView({
           <Icon name="check" size={15} />
           {applying ? 'Writing…' : 'Apply'}
         </button>
-      }
-    >
+      </Toolbar>
+
       {error ? <Notice kind="fail">{error}</Notice> : null}
       {outcome ? (
         <Notice kind="ok">
@@ -131,6 +129,6 @@ export function ChangesView({
           </Rows>
         </Card>
       ) : null}
-    </Page>
+    </>
   )
 }

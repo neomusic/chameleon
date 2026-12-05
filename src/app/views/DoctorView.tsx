@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { Check, CheckStatus } from '@shared/types'
 import { Icon } from '../icons'
-import { Card, Empty, Page, Rows, Status } from '../ui'
+import { Card, Empty, Rows, Status, Toolbar } from '../ui'
 
 const GROUPS: { status: CheckStatus; title: string; sub: string }[] = [
   { status: 'fail', title: 'Failing', sub: 'wrong right now' },
@@ -20,16 +20,14 @@ export function DoctorView({
   busy: boolean
 }): ReactNode {
   return (
-    <Page
-      title="Doctor"
-      lede="Every check replaces something you would otherwise have to remember and type. Two of them cannot be seen locally at all: whether the key is registered on the server for signing as well as login, and whether Tower's own git resolves the same identity yours does."
-      action={
+    <>
+      <Toolbar>
         <button className="btn" onClick={onRun} disabled={busy}>
           <Icon name="refresh" size={15} />
           {busy ? 'Running…' : 'Run checks'}
         </button>
-      }
-    >
+      </Toolbar>
+
       {checks.length === 0 ? (
         <Card>
           <Empty>{busy ? 'running…' : 'not run yet'}</Empty>
@@ -66,6 +64,6 @@ export function DoctorView({
           )
         })
       )}
-    </Page>
+    </>
   )
 }

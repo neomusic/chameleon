@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react'
+import { createContext, useContext, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import type { CheckStatus } from '@shared/types'
 import { Icon, type IconName } from './icons'
 
@@ -7,29 +8,17 @@ export function short(path: string): string {
   return path.replace(/^\/Users\/[^/]+/, '~')
 }
 
-export function Page({
-  title,
-  lede,
-  action,
-  children
-}: {
-  title: string
-  lede?: string
-  action?: ReactNode
-  children: ReactNode
-}): ReactNode {
-  return (
-    <>
-      <header className="page-head">
-        <div>
-          <h1>{title}</h1>
-          {lede ? <p>{lede}</p> : null}
-        </div>
-        {action ? <div className="spacer">{action}</div> : null}
-      </header>
-      {children}
-    </>
-  )
+/** The toolbar's action slot, published by the shell once it has mounted. */
+export const ToolbarSlot = createContext<HTMLElement | null>(null)
+
+/**
+ * A view's primary action, rendered into the window toolbar instead of into
+ * the page. Each screen still declares its own button next to the state the
+ * button acts on; only where it lands is the shell's business.
+ */
+export function Toolbar({ children }: { children: ReactNode }): ReactNode {
+  const slot = useContext(ToolbarSlot)
+  return slot ? createPortal(children, slot) : null
 }
 
 export function Card({

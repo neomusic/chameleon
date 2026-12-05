@@ -36,6 +36,11 @@
 
   --mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, monospace;
   --radius: 10px;
+
+  /* Height of the window's own toolbar, and the room the system's traffic
+     lights need inside it. Everything below hangs off these two. */
+  --titlebar: 52px;
+  --lights: 88px;
   color-scheme: dark;
 }
 
@@ -60,11 +65,27 @@ body {
     sans-serif;
   -webkit-font-smoothing: antialiased;
   letter-spacing: -0.006em;
+  /* Chrome, labels and buttons are not prose: a caret and a blue selection
+     dragging across them is the clearest tell that something is a web page.
+     Selection is handed back below to the parts that are worth copying. */
+  user-select: none;
+  cursor: default;
+}
+
+.mono,
+pre,
+input,
+select {
+  user-select: text;
+}
+
+input {
+  cursor: text;
 }
 
 #root {
   height: 100vh;
-  overflow-y: auto;
+  overflow: hidden;
 }
 
 /* ---------- icons ---------- */
@@ -88,40 +109,63 @@ body {
   opacity: 0.35;
 }
 
-/* ---------- topbar ---------- */
+/* ---------- window chrome ---------- */
+
+/*
+ * The window has no titlebar of its own — the webview runs the full height and
+ * the system draws the traffic lights straight over it. Left at that the app
+ * reads as a page in a browser, so this is the missing piece: a strip of its
+ * own material, lighter than the body the way a macOS toolbar is, that the
+ * content scrolls under. The hairline only appears once there is something
+ * underneath to separate from, which is the behaviour of a real toolbar.
+ */
+.titlebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  height: var(--titlebar);
+  /* Right edge lines up with the cards below it. */
+  padding: 0 22px 0 var(--lights);
+  background: color-mix(in srgb, var(--surface-2) 70%, transparent);
+  backdrop-filter: blur(20px) saturate(140%);
+  border-bottom: 1px solid transparent;
+  transition: border-color 180ms ease, background 180ms ease;
+}
+
+.titlebar.lifted {
+  background: color-mix(in srgb, var(--surface-2) 88%, transparent);
+  border-bottom-color: var(--line);
+}
+
+/* Centred on the window rather than on the space left over, so it sits where
+   a window title belongs whatever the toolbar holds. Clicks fall through to
+   the bar, which is the drag region. */
+.titlebar-title {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  pointer-events: none;
+}
 
 /* ---------- page ---------- */
 
 main {
-  width: min(960px, 100%);
-  margin: 0 auto;
-  /* The dock floats over the bottom of the page, so the content has to end
-     above it rather than slide under it. */
-  padding: 46px 28px 148px;
-}
-
-.page-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 16px;
-  margin-bottom: 24px;
-}
-
-.page-head h1 {
-  margin: 0 0 5px;
-  font-size: 21px;
-  font-weight: 620;
-  letter-spacing: -0.025em;
-}
-
-.page-head p {
-  margin: 0;
-  color: var(--text-dim);
-  max-width: 64ch;
-}
-
-.page-head .spacer {
-  margin-left: auto;
+  height: 100%;
+  overflow-y: auto;
+  /* Clears the toolbar at the top; the dock floats over the bottom, so the
+     content has to end above it rather than slide under it. */
+  padding: calc(var(--titlebar) + 16px) 22px 150px;
 }
 
 .eyebrow {
@@ -413,6 +457,15 @@ select:focus {
   display: flex;
   flex-direction: column;
   gap: 7px;
+}
+
+/* The window is wide; a text field that follows it to the edge is not easier
+   to use, only harder to read back. */
+.field-control > input,
+.field-control > select,
+.field-control > .inline,
+.field-control > span {
+  max-width: 460px;
 }
 
 .inline {

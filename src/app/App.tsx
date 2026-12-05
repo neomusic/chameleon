@@ -17,7 +17,7 @@ import type {
   RepoScan
 } from '@shared/types'
 import { Dock, type DockEntry } from './Dock'
-import { Notice } from './ui'
+import { Notice, ToolbarSlot } from './ui'
 import { ChangesView } from './views/ChangesView'
 import { DoctorView } from './views/DoctorView'
 import { FoldersView } from './views/FoldersView'
@@ -36,6 +36,10 @@ const NAV: { id: Tab; label: string; icon: DockEntry['icon'] }[] = [
 
 export function App(): ReactNode {
   const [tab, setTab] = useState<Tab>('folders')
+  // The toolbar's action slot. Null for the first paint only: the ref callback
+  // fills it in, and the views' buttons portal into it on the next render.
+  const [slot, setSlot] = useState<HTMLElement | null>(null)
+  const [lifted, setLifted] = useState(false)
   const [manifest, setManifest] = useState<Manifest>()
   const [notes, setNotes] = useState<string[]>([])
   const [plan, setPlan] = useState<GeneratePlan>()
@@ -170,50 +174,61 @@ export function App(): ReactNode {
 
   return (
     <>
-      <main>
-        {fatal ? <Notice kind="fail">{fatal}</Notice> : null}
+      <header className={lifted ? 'titlebar lifted' : 'titlebar'} data-tauri-drag-region>
+        <h1 className="titlebar-title">{NAV.find((item) => item.id === tab)?.label}</h1>
+        <div className="toolbar" ref={setSlot} />
+      </header>
 
-        {!manifest ? (
-          <p className="empty">loading…</p>
-        ) : tab === 'folders' ? (
-          <FoldersView
-            manifest={manifest}
-            checks={checks}
-            notes={notes}
-            validate={(candidate) => validateManifest(candidate).errors}
-            onChange={setManifest}
-          />
-        ) : tab === 'keys' ? (
-          <KeysView
-            manifest={manifest}
-            agent={agent}
-            disk={disk}
-            onePassword={onePassword}
-            onChange={setManifest}
-            onRefresh={() => void refreshKeys()}
-          />
-        ) : tab === 'repos' ? (
-          <ReposView
-            scan={scan}
-            error={scanError}
-            onRescan={() => void runScan()}
-            busy={busy['scan'] ?? false}
-          />
-        ) : tab === 'doctor' ? (
-          <DoctorView checks={checks} onRun={() => void runDoctor()} busy={busy['doctor'] ?? false} />
-        ) : (
-          <ChangesView
-            plan={plan}
-            backups={backups}
-            outcome={outcome}
-            error={applyError}
-            applying={busy['apply'] ?? false}
-            removeOrphans={removeOrphans}
-            onToggleOrphans={setRemoveOrphans}
-            onApply={() => void apply()}
-            onRestore={(id) => void restore(id)}
-          />
-        )}
+      <main onScroll={(event) => setLifted(event.currentTarget.scrollTop > 1)}>
+        <ToolbarSlot.Provider value={slot}>
+          {fatal ? <Notice kind="fail">{fatal}</Notice> : null}
+
+          {!manifest ? (
+            <p className="empty">loading…</p>
+          ) : tab === 'folders' ? (
+            <FoldersView
+              manifest={manifest}
+              checks={checks}
+              notes={notes}
+              validate={(candidate) => validateManifest(candidate).errors}
+              onChange={setManifest}
+            />
+          ) : tab === 'keys' ? (
+            <KeysView
+              manifest={manifest}
+              agent={agent}
+              disk={disk}
+              onePassword={onePassword}
+              onChange={setManifest}
+              onRefresh={() => void refreshKeys()}
+            />
+          ) : tab === 'repos' ? (
+            <ReposView
+              scan={scan}
+              error={scanError}
+              onRescan={() => void runScan()}
+              busy={busy['scan'] ?? false}
+            />
+          ) : tab === 'doctor' ? (
+            <DoctorView
+              checks={checks}
+              onRun={() => void runDoctor()}
+              busy={busy['doctor'] ?? false}
+            />
+          ) : (
+            <ChangesView
+              plan={plan}
+              backups={backups}
+              outcome={outcome}
+              error={applyError}
+              applying={busy['apply'] ?? false}
+              removeOrphans={removeOrphans}
+              onToggleOrphans={setRemoveOrphans}
+              onApply={() => void apply()}
+              onRestore={(id) => void restore(id)}
+            />
+          )}
+        </ToolbarSlot.Provider>
       </main>
 
       <Dock items={dockItems} active={tab} onSelect={(id) => setTab(id as Tab)} />

@@ -6,7 +6,7 @@ import { paths } from '@lib/paths'
 import type { ImportedKey, Manifest } from '@shared/manifest'
 import type { AgentKey, DiskKey, OnePasswordState } from '@shared/types'
 import { Icon } from '../icons'
-import { Card, Field, Notice, Page, Rows } from '../ui'
+import { Card, Field, Notice, Rows } from '../ui'
 
 export function KeysView({
   manifest,
@@ -48,10 +48,7 @@ export function KeysView({
   }
 
   return (
-    <Page
-      title="Keys"
-      lede="Only the keys you import appear elsewhere in the app. Everything else your agent happens to hold stays out of the way."
-    >
+    <>
       {error ? <Notice kind="fail">{error}</Notice> : null}
 
       <Card title="Imported" icon="key" sub={`${manifest.keys.length} in use here`}>
@@ -135,7 +132,7 @@ export function KeysView({
       <OnePassword state={onePassword} onCreated={onRefresh} />
       <AgentVaults />
       <DiskKeys disk={disk} />
-    </Page>
+    </>
   )
 }
 
