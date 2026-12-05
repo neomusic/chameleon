@@ -178,8 +178,17 @@ main {
   padding: calc(var(--titlebar) + 16px) 22px 150px;
 }
 
+/*
+ * 10.5px measured as undersized-ui-text — this is a section header ("RULES ·
+ * 4 · LAST MATCH WINS"), not decoration, so it needs an actual floor rather
+ * than just looking deliberate. 11.5px matches the smallest other sizes this
+ * sheet already treats as readable body-adjacent text (`.chip`, the field
+ * `.hint`), so it clears the floor without borrowing a size that belongs to
+ * a different job. The uppercase tracking and faint colour still do the work
+ * of keeping it subordinate to body text — size was the only piece missing.
+ */
 .eyebrow {
-  font: 600 10.5px/1 -apple-system, sans-serif;
+  font: 600 11.5px/1 -apple-system, sans-serif;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--text-faint);
@@ -212,9 +221,17 @@ main {
   border-top: 1px solid var(--line);
 }
 
+/*
+ * Measured flat against body copy: both sat at 13.5px, so a card title and
+ * the paragraph under it read as the same size with nothing to tell a
+ * reader which is which. A dense desktop utility doesn't want a marketing-
+ * page jump, just enough of one to register as a heading — 15px against
+ * body's 13.5px is a step, not a shout, and the titlebar's own 13px stays
+ * under both on purpose: it is window chrome, not a piece of this ramp.
+ */
 .card-head h2 {
   margin: 0;
-  font-size: 13.5px;
+  font-size: 15px;
   font-weight: 600;
 }
 
@@ -279,8 +296,11 @@ main {
   overflow-wrap: anywhere;
 }
 
+/* Same floor and reasoning as `.eyebrow` above — this is every form field's
+   label in the app, not a decorative caption, so 10.5px was never big
+   enough to call readable. */
 .label {
-  font: 600 10.5px/1 -apple-system, sans-serif;
+  font: 600 11.5px/1 -apple-system, sans-serif;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--text-faint);
@@ -720,7 +740,18 @@ select:focus {
   color: #f0a08a;
 }
 
+/*
+ * Used to hold three-word fragments, where an unconstrained centred line was
+ * harmless because there was nothing for it to grow into. They're full
+ * sentences now, and without a measure a long one spans the whole card —
+ * on Repositories, the walk-every-repository instructions landed at 1134px,
+ * reading as a banner rather than a paragraph. 60ch keeps a sentence an
+ * actual paragraph width; the margin is what centres that narrower box
+ * inside the still-full-width card around it.
+ */
 .empty {
+  max-width: 60ch;
+  margin: 0 auto;
   padding: 30px 14px;
   text-align: center;
   color: var(--text-faint);
@@ -759,13 +790,24 @@ details.file > summary:focus-visible {
   box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--blue) 22%, transparent);
 }
 
+/*
+ * At the 900×600 floor, the longest rendered line left only 67px of headroom
+ * before a diff grew its own horizontal scrollbar — a slightly longer path
+ * or alias away from happening in practice. Wrapping is off the table for a
+ * unified diff, where a line's integrity (one `+`/`-`/context marker, one
+ * logical line) is the entire point, so the fix buys room back from the two
+ * knobs that don't touch that: a touch smaller, and tracked a little tighter
+ * so the monospace characters sit closer without losing their alignment
+ * with one another.
+ */
 pre.diff {
   margin: 0;
   padding: 12px 14px;
   overflow-x: auto;
   background: var(--surface-0);
   font-family: var(--mono);
-  font-size: 11.5px;
+  font-size: 11px;
+  letter-spacing: -0.015em;
   line-height: 1.6;
   color: var(--text-dim);
 }
@@ -921,4 +963,36 @@ pre.diff .hunk {
   font-size: 12px;
   white-space: nowrap;
   pointer-events: none;
+}
+
+/* ---------- motion ---------- */
+
+/*
+ * Nothing in this sheet checked `prefers-reduced-motion` before this, so
+ * every transition above — the titlebar's hairline fading in, a button's
+ * hover, a dock item's border and colour swap, the switch track and its
+ * knob sliding — played at full speed regardless of what the system was
+ * asked for. The dock's own magnification is handled separately, in
+ * Dock.tsx, because it is driven by a framer-motion spring reading pointer
+ * position rather than by anything this stylesheet touches; this block only
+ * reaches the CSS transitions declared up above.
+ *
+ * The blunt version of this fix is `transition: none` on everything, which
+ * reads as more thorough but actually breaks state that depends on a
+ * transition firing — `transitionend` listeners, or anything timed to "the
+ * fade finished" — since a property with no transition never fires that
+ * event at all. Collapsing every duration to near-zero instead keeps the
+ * transition technically running, just too fast to perceive, so whatever
+ * still listens for its end keeps working and everyone else just sees the
+ * state change land instantly.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

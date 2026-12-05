@@ -1,6 +1,7 @@
 import {
   motion,
   useMotionValue,
+  useReducedMotion,
   useSpring,
   useTransform,
   type MotionValue,
@@ -62,6 +63,14 @@ export function Dock({
   const pointerX = useMotionValue(Number.POSITIVE_INFINITY)
   const navRef = useRef<HTMLElement>(null)
   const [tucked, setTucked] = useState(false)
+
+  // CSS transitions can be blunted app-wide from one media-query block, but
+  // this dock's magnification is driven straight out of a pointer position
+  // and a spring, which no stylesheet can reach. `useReducedMotion` mirrors
+  // the OS-level `prefers-reduced-motion` setting (and keeps listening if it
+  // changes), so the two systems end up honouring the same preference
+  // through the two different mechanisms each actually needs.
+  const reduceMotion = useReducedMotion()
 
   // What offset is actually on screen right now, kept outside render so the
   // measurement below can always ask "where would the dock be at rest", even
@@ -171,9 +180,25 @@ export function Dock({
         // fall through without hitting anything.
         initial={false}
         animate={{ y: tucked ? TUCK_Y : 0, opacity: tucked ? 0 : 1 }}
-        transition={{ duration: 0.18 }}
-        onMouseMove={(event) => pointerX.set(event.clientX)}
-        onMouseLeave={() => pointerX.set(Number.POSITIVE_INFINITY)}
+        // The tuck itself is a functional behaviour — the dock has to get out
+        // from in front of a form control whether or not motion is wanted —
+        // so reduced motion collapses it to an instant cut rather than
+        // cancelling it outright. `reduceMotion` is `null` for the first
+        // render or so, until the hook has actually read the media query;
+        // treating that as "motion is fine" is the same default every other
+        // animation in this file already assumes.
+        transition={{ duration: reduceMotion ? 0 : 0.18 }}
+        // `pointerX` starts, and by default stays, at +Infinity — which the
+        // per-item transform below already clamps to `baseSize`, the exact
+        // resting size. Magnification only exists because moving the mouse
+        // pushes a finite value through it. Leaving these two handlers
+        // disconnected under reduced motion means that number never moves:
+        // every item reads `baseSize` forever and the spring beneath it has
+        // nothing to ever animate towards, which is a plainer way to get "no
+        // magnification, no spring" than threading a flag through each
+        // item's own transform.
+        onMouseMove={reduceMotion ? undefined : (event) => pointerX.set(event.clientX)}
+        onMouseLeave={reduceMotion ? undefined : () => pointerX.set(Number.POSITIVE_INFINITY)}
       >
         {items.map((item) => (
           <DockButton
