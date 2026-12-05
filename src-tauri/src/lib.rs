@@ -323,6 +323,8 @@ mod tests {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    use tauri::Manager;
+
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             home_dir,
@@ -333,6 +335,15 @@ pub fn run() {
             remove_file,
             run_command
         ])
+        // One window, and closing it is how you are done with the app. macOS
+        // keeps a process alive after its last window goes — right for a
+        // document app, and only a puzzling "running in background" in the
+        // Dock for a tool like this one.
+        .on_window_event(|window, event| {
+            if matches!(event, tauri::WindowEvent::CloseRequested { .. }) {
+                window.app_handle().exit(0);
+            }
+        })
         .run(tauri::tauri_build_context!())
         .expect("error while running the application");
 }
