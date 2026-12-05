@@ -1,31 +1,11 @@
-/**
- * One-time migration from hand-written config to managed config.
- *
- * The first apply cannot simply append its region: OpenSSH applies the *first*
- * matching `Host` block, so a hand-written `Host github-personal` left above
- * the managed region would win and the generated one would be dead config --
- * with the file now carrying two blocks for the same alias. Same story for
- * duplicated `[includeIf]` sections in ~/.gitconfig, where instead the *last*
- * match wins, so a stale one below the region would silently take over.
- *
- * So blocks the app owns are removed from outside the region before the region
- * is written. Only blocks that are entirely ours are touched, and the result
- * is always shown as a diff before anything is written.
- *
- * Comments a human wrote are never removed. A comment run trailing a block is
- * kept when it leads into the next block, because that is what it documents;
- * one sitting between options belongs to the block and goes with it. Deleting
- * a line a human wrote is not a thing this app gets to do, so when in doubt the
- * line stays and the file ends up with a stale comment rather than a lost one.
- */
-
+// OpenSSH keeps the first matching Host block, git's [includeIf] keeps the
+// last, so a block the app owns has to be removed from outside the managed
+// region before that region is written, or the two would disagree silently.
 export interface AbsorbResult {
   content: string
-  /** Human-readable list of what was removed, for the UI. */
   absorbed: string[]
 }
 
-/** Removes `Host` blocks whose patterns are all owned by the manifest. */
 export function absorbSshBlocks(content: string, owned: Set<string>): AbsorbResult {
   const lines = content.split('\n')
   const kept: string[] = []
@@ -61,7 +41,6 @@ export function absorbSshBlocks(content: string, owned: Set<string>): AbsorbResu
   return { content: collapseBlankRuns(kept).join('\n'), absorbed }
 }
 
-/** Removes `[includeIf "gitdir…"]` sections pointing at an ident-*.gitconfig. */
 export function absorbIncludeIfSections(content: string): AbsorbResult {
   const lines = content.split('\n')
   const kept: string[] = []
@@ -99,19 +78,14 @@ export function absorbIncludeIfSections(content: string): AbsorbResult {
 }
 
 interface ConsumedBody {
-  /** Index of the first line after the block. */
   end: number
-  /** Lines that belong to the block and are dropped with it. */
   body: string[]
-  /** Trailing comment run that documents whatever comes next: kept. */
   trailing: string[]
 }
 
-/**
- * Walks a block's body up to the next boundary, then hands back the trailing
- * comment run separately: a comment run immediately before the next boundary
- * (or before end of file) documents what follows, not what precedes it.
- */
+// A human-written line is never deleted: a trailing comment run documents
+// what follows it, not the block being absorbed, so it's kept rather than
+// dropped — when in doubt the file keeps a stale comment, not a lost one.
 function consumeBody(
   lines: string[],
   start: number,
@@ -125,7 +99,6 @@ function consumeBody(
     index += 1
   }
 
-  // Peel off the trailing run of column-0 comments and blank lines.
   let cut = body.length
   while (cut > 0) {
     const candidate = body[cut - 1] ?? ''

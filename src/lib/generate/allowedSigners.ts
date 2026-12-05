@@ -1,12 +1,7 @@
 import { findKey, type Manifest } from '@shared/manifest'
 import { readPublicKey } from '../publicKey'
 
-/**
- * Keys trusted when verifying signatures. Without this a commit still gets
- * signed, but `git log --show-signature` reports an unknown signer.
- *
- * `namespaces="git"` keeps a key from being replayed outside git.
- */
+// namespaces="git" keeps a trusted key from being replayed outside git.
 export async function renderAllowedSigners(manifest: Manifest): Promise<string> {
   const lines = [
     '# Generated from ~/.config/chameleon/identities.json.',

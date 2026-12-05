@@ -1,21 +1,20 @@
 import { createContext, useContext, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { useIntl } from 'react-intl'
+import { formatMsg, type Msg } from '@shared/message'
 import type { CheckStatus } from '@shared/types'
 import { Icon, type IconName } from './icons'
 
-/** `/Users/me/dev/x` → `~/dev/x`, without needing the io layer. */
+export function Formatted({ msg }: { msg: Msg }): ReactNode {
+  return formatMsg(useIntl(), msg)
+}
+
 export function short(path: string): string {
   return path.replace(/^\/Users\/[^/]+/, '~')
 }
 
-/** The toolbar's action slot, published by the shell once it has mounted. */
 export const ToolbarSlot = createContext<HTMLElement | null>(null)
 
-/**
- * A view's primary action, rendered into the window toolbar instead of into
- * the page. Each screen still declares its own button next to the state the
- * button acts on; only where it lands is the shell's business.
- */
 export function Toolbar({ children }: { children: ReactNode }): ReactNode {
   const slot = useContext(ToolbarSlot)
   return slot ? createPortal(children, slot) : null
@@ -66,21 +65,21 @@ const STATUS_ICON: Record<CheckStatus, IconName> = {
   skip: 'info'
 }
 
+const STATUS_MESSAGE_ID = {
+  ok: 'status.ok',
+  warn: 'status.warn',
+  fail: 'status.fail',
+  skip: 'status.skip'
+} as const
+
 export function Status({ status, label }: { status: CheckStatus; label?: string }): ReactNode {
-  // Doctor passes `label=""` on purpose, to keep its rows' chips down to an
-  // icon with nothing beside it — but `"" ?? status` still resolves to `""`,
-  // since `??` only falls through on null/undefined, not on an empty
-  // string. The icon that's left is `aria-hidden`, so the chip rendered
-  // nothing at all to a screen reader: severity, on the app's diagnostic
-  // screen, conveyed purely by colour and glyph. A deliberately empty label
-  // still gets the status word, just moved into a visually-hidden span, so
-  // the compact chip keeps its look and a screen reader still hears "ok" /
-  // "warn" / "fail" / "skip" instead of silence.
-  const visible = label ?? status
+  const intl = useIntl()
+  const word = intl.formatMessage({ id: STATUS_MESSAGE_ID[status] })
+  const visible = label ?? word
   return (
     <span className={`chip ${status}`}>
       <Icon name={STATUS_ICON[status]} size={13} />
-      {visible === '' ? <span className="visually-hidden">{status}</span> : visible}
+      {visible === '' ? <span className="visually-hidden">{word}</span> : visible}
     </span>
   )
 }
@@ -170,7 +169,6 @@ export function Segmented<T extends string>({
   )
 }
 
-/** Colourises a unified diff: the preview is the point, so +/- must pop. */
 export function Diff({ text }: { text: string }): ReactNode {
   return (
     <pre className="diff">

@@ -1,13 +1,8 @@
 import { findKey, type Manifest, type Profile } from '@shared/manifest'
 import { contractHome, paths } from '../paths'
 
-/**
- * One Host alias per profile, plus the lock on the canonical hosts.
- *
- * `IdentitiesOnly yes` is on every block and is the point of the design:
- * without it the agent offers every key in turn and the server accepts the
- * first valid one, so on a host with two accounts you land on the wrong one.
- */
+// IdentitiesOnly yes is on every block: without it the agent offers every
+// key in turn and the server accepts the first valid one.
 export function renderSshConfig(manifest: Manifest): string {
   const blocks = manifest.profiles.map((profile) => renderHost(manifest, profile))
   const locked = renderLocked(manifest.lockedHosts)
@@ -33,7 +28,6 @@ function renderHost(manifest: Manifest, profile: Profile): string {
   }
 
   if (key.source === '1password') {
-    // IdentityFile points at the public half; the agent supplies the private one.
     lines.push(`    IdentityFile ${contractHome(key.publicKeyFile)}`)
     lines.push('    IdentitiesOnly yes')
     lines.push(`    IdentityAgent "${contractHome(paths.onePasswordAgentSock)}"`)

@@ -9,29 +9,18 @@ import { useAppState } from '../AppState'
 import { Icon, type IconName } from '../icons'
 import { Card, Empty, Field, Notice, Rows } from '../ui'
 
-/**
- * A key removed a moment ago, kept around only long enough to be undone.
- * `index` is where it lived in `manifest.keys`, so Undo puts it back in the
- * same spot rather than at the end of the list.
- */
 interface PendingDelete {
   id: number
   key: ImportedKey
   index: number
 }
 
-/** How long a removed key stays undoable — mirrors FoldersView's rule undo. */
 const UNDO_WINDOW_MS = 8000
 
 export function KeysView(): ReactNode {
   const { manifest, agent, disk, onePassword, setManifest, refreshKeys, announce } = useAppState()
 
   const [error, setError] = useState<string>()
-
-  // Deleting an imported key is only ever offered while it's unused (the
-  // trash button below is disabled otherwise), so there is no manifest
-  // consistency to protect here the way FoldersView has to for an open
-  // editor — removal and undo are just the list, plus where each entry sat.
   const [pendingDeletes, setPendingDeletes] = useState<PendingDelete[]>([])
   const nextDeleteId = useRef(0)
   const deleteTimers = useRef(new Map<number, ReturnType<typeof setTimeout>>())
@@ -147,15 +136,6 @@ export function KeysView(): ReactNode {
         )}
       </Card>
 
-      {/*
-       * F17: "Imported" above is the answer to *what keys do I have* — the
-       * one thing every visit to this screen needs — so it keeps full card
-       * weight and opens first. A private key sitting unencrypted in
-       * ~/.ssh, by contrast, is never just furniture: it is reported here
-       * precisely because something about it may need fixing, so it gets
-       * the next slot and the security-notice treatment rather than the
-       * same quiet card chrome as everything below it.
-       */}
       <DiskKeys disk={disk} />
 
       <Card
@@ -192,33 +172,12 @@ export function KeysView(): ReactNode {
         )}
       </Card>
 
-      {/*
-       * Everything below this line is administrative: tools you reach for
-       * occasionally, not an answer this screen needs to shout on arrival.
-       * "Create a key in 1Password" is closed by default — a multi-field
-       * form nobody needs most visits — while "Vaults the agent serves"
-       * stays open: it is a short, already-glanceable list, not a form, and
-       * has nothing to gain from one more click.
-       */}
       <OnePassword state={onePassword} onCreated={onRefresh} />
       <AgentVaults />
     </>
   )
 }
 
-/**
- * F17: the administrative wrapper for a card that does not need to be open
- * at full size the instant this screen loads. Reuses `.card`/`.card-head`
- * verbatim — same icon, title and sub as every other card — the only
- * difference is the header doubles as a native `<summary>`, closed by
- * default, the same disclosure ChangesView's file list already relies on.
- * The native marker is hidden and replaced with a small chevron for the
- * same reason `details.file` hides it elsewhere: this app draws its own
- * iconography rather than leaning on the browser's triangle. The action
- * slot (Refresh, Load vaults) stops its own click from reaching the
- * `<summary>`, so pressing it fires the button without also toggling the
- * card shut.
- */
 function Administrative({
   title,
   icon,
@@ -383,7 +342,6 @@ function OnePassword({
   )
 }
 
-/** Which vaults the agent may serve. A key missing from the list is invisible. */
 function AgentVaults(): ReactNode {
   const [content, setContent] = useState<string>()
   const [pending, setPending] = useState<{ next: string; label: string }>()
@@ -475,21 +433,6 @@ function AgentVaults(): ReactNode {
   )
 }
 
-/**
- * F17: this used to be a `Card` — the same chrome as "Imported" one slot up
- * — reporting private key material sitting unencrypted in ~/.ssh, with a
- * `fail` chip on any key git has already committed to a repository,
- * meaning the secret is no longer just "at risk" but already out. Nothing
- * here said so at a glance. `Notice` already carries a clay border for
- * exactly this reason, so this is a matter of using it rather than
- * building anything new: `warn` for keys merely sitting on disk, escalated
- * to `fail` the moment one of them is also tracked by git — the same two
- * severities the chip below already draws on, just reaching the card
- * around it too. When there is nothing to report, this renders nothing:
- * an empty warning is still a warning-shaped thing taking up a slot on a
- * screen that is trying to have exactly one, and there is no clean disk to
- * announce the way there's a "0 not imported" to announce above.
- */
 function DiskKeys({ disk }: { disk: DiskKey[] }): ReactNode {
   const privates = disk.filter((key) => key.isPrivate)
   if (privates.length === 0) return null

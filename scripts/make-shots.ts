@@ -1,24 +1,10 @@
-/**
- * Renders the README screenshots.
- *
- * They are built from the app's own stylesheet with invented data, not
- * captured from a running window: WebKit renders the same CSS the app ships,
- * so the result matches, and nobody's real accounts end up in the repo.
- *
- *   npm run shots
- */
+// npm run shots
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const WINDOW = { width: 960, height: 700 }
-/** Breathing room kept around the window in the final image, in CSS px. */
 const MARGIN = 26
-/**
- * qlmanage renders HTML in a 1024×1024 CSS-pixel viewport and then scales the
- * result to the size you ask for — measured, not assumed. Matching the page to
- * that viewport is what makes the output exact instead of cropped guesswork.
- */
 const CANVAS = 1024
 const OUTPUT = 1600
 
@@ -41,9 +27,6 @@ const dock = (active: string): string => {
     ['shield', 'bx-check-shield', '2', ''],
     ['changes', 'bx-pencil', '4', 'accent']
   ]
-  // 57px and scale(1.175) have to track Dock.tsx's `magnified` and the top
-  // of its `glyphScale` range, since this stands in for "the pointer is
-  // here" rather than running the real spring.
   return `<div class="dock-wrap"><nav class="dock">${items
     .map(([id, glyph, badge, accent]) => {
       const on = id === active
@@ -57,12 +40,7 @@ const dock = (active: string): string => {
     .join('')}</nav></div>`
 }
 
-/**
- * The window, with its own toolbar. The traffic lights are drawn here rather
- * than by the system, at the position `trafficLightPosition` puts them: 12pt
- * circles on a 20pt pitch, centred on the toolbar.
- */
-const page = (body: string, active: string, title: string, action: string): string => `<!doctype html>
+const page =(body: string, active: string, title: string, action: string): string => `<!doctype html>
 <html><head><meta charset="utf-8"><style>
 ${css}
 html,body{margin:0;padding:0;width:${CANVAS}px;height:${CANVAS}px}

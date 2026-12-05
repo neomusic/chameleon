@@ -4,16 +4,6 @@ import { useAppState } from '../AppState'
 import { Icon } from '../icons'
 import { Card, Diff, Empty, Notice, Rows, short, Switch, Toolbar } from '../ui'
 
-/**
- * F18: a plain-language lead for the file list, built only from what
- * `GeneratePlan`/`FilePlan` (src/shared/types.ts) actually contain — a
- * count of changed files, how many of those are confined to the region
- * between markers versus rewritten whole, and whether anything is being
- * removed, which in this plan means leftover identity files (`orphans`),
- * the only "removal" concept `GeneratePlan` carries. Nothing here is
- * inferred from the diff text itself: every number comes straight off the
- * plan Apply is about to act on.
- */
 function summarizePlan(plan: GeneratePlan, changed: FilePlan[]): string {
   const confined = changed.filter((file) => file.confined).length
   const whole = changed.length - confined
@@ -34,17 +24,6 @@ function summarizePlan(plan: GeneratePlan, changed: FilePlan[]): string {
   return summary
 }
 
-/**
- * F18: `createTwoFilesPatch` (src/lib/apply.ts) always opens a diff with an
- * `Index: <path>` line and a row of `=` characters — borrowed from `diff
- * -u`'s multi-file format, where those two lines are how you tell one
- * file's hunk apart from the next in a combined stream. Every diff here
- * already sits under its own summary row naming the same path, so the two
- * lines are pure repetition. Stripped here, in the view, rather than in
- * `src/lib/` — the diff string itself is unchanged, since `apply-test`'s
- * terminal harness and everything else that reads `FilePlan.diff` still
- * needs the untouched version.
- */
 function stripDiffHeader(diff: string): string {
   return diff.replace(/^Index: [^\n]*\n=+\n/, '')
 }
@@ -65,22 +44,7 @@ export function ChangesView(): ReactNode {
   const applying = busy['apply'] ?? false
   const changed = plan?.files.filter((file) => file.changed) ?? []
 
-  // F18: which files' diffs are expanded, tracked here instead of left to
-  // each <details> to manage on its own — that's what lets "Expand all" /
-  // "Collapse all" act on all seven at once rather than requiring seven
-  // individual clicks. A plain Set of paths rather than one "all open"
-  // flag, because a file toggled open or shut by hand (clicking its own
-  // summary) has to be reflected individually too; the <details> below is
-  // a controlled component precisely so that single click and the two
-  // bulk buttons stay in sync with each other.
   const [openFiles, setOpenFiles] = useState<Set<string>>(new Set())
-
-  // Which backup, if any, is mid-confirmation. One click on a backup's
-  // "Restore" only opens this; a second, separate click on the button that
-  // appears below actually calls onRestore. One click rewriting the four
-  // live files this app manages is exactly the kind of action that needs a
-  // second look before it happens, unlike a rule or a key, which Undo can
-  // cheaply reverse after the fact.
   const [pendingRestoreId, setPendingRestoreId] = useState<string>()
 
   const confirmRestore = (backup: BackupIndex): void => {

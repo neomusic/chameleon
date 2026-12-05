@@ -4,11 +4,6 @@ import { homedir } from 'node:os'
 import { dirname } from 'node:path'
 import type { DirEntry, Io, RunResult } from './io'
 
-/**
- * Node adapter for the terminal harnesses. Mirrors the Rust side including the
- * PATH fix-up, but not its allowlists: those guard the app, and a script run by
- * the user already has the user's reach.
- */
 const EXTRA_PATH = ['/opt/homebrew/bin', '/usr/local/bin', `${homedir()}/.local/bin`]
 
 export const nodeIo: Io = {

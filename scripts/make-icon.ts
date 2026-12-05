@@ -1,59 +1,21 @@
-/**
- * Turns new_logo.svg into the app icon, and into the mark the README shows.
- *
- * The exported file carries a C2PA metadata blob larger than the artwork
- * itself, and its canvas is wider than it is tall — an icon needs a square.
- *
- * The geometry is read off the markup rather than hard-coded. An earlier
- * version matched literal attribute strings, and when the logo was redrawn
- * with different ones the replacements silently did nothing. Here a missing
- * <svg>, viewBox or backdrop is an error, not a no-op.
- *
- * The icon is rounded here, by us. An older note in this file claimed macOS
- * would apply its own mask; it does not. A bundle carrying a plain .icns gets
- * its artwork drawn exactly as given, so a square PNG shows up in the Dock as
- * a square — which is what it did. Everything the system expects is therefore
- * baked in below, following Apple's macOS icon grid:
- *
- *   - a 1024 canvas with the tile 824 across, centred. The 100 of margin on
- *     each side is why a Mac icon never touches its neighbour, and why ours
- *     looked oversized next to them.
- *   - corners that are continuous rather than circular. A plain rx rounded
- *     rect reads as subtly wrong beside the Dock; the curve below is the one
- *     Figma calls 60% smoothing, which is the shape Apple draws.
- *   - a drop shadow, inside that margin, and the faint top-to-bottom shading
- *     every system icon has. Flat fills are the giveaway of a bundled web app.
- *
- * The mark is then placed at a share of the tile instead of bleeding to the
- * edge. Its size comes from measuring, not guessing: the drawing is rendered
- * on its own and the bounds of what actually inked are read back from the
- * pixels, so a redrawn logo re-centres itself.
- *
- *   npm run icon
- */
+// npm run icon
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { crc32, deflateSync, inflateSync } from 'node:zlib'
 
-/** Apple's grid: the icon is 1024 across, the tile inside it 824. */
 const CANVAS = 1024
 const TILE = 824
 const CORNER = 185.4
 const SMOOTHING = 0.6
 
-/** How much of the tile the mark is allowed to fill. */
 const MARK_SHARE = 0.66
-
-/** Resolution the mark's bounds are read at, before they are scaled down. */
 const MEASURE = 1024
 
 const NS = 'xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"'
 
 const round = (value: number) => Number(value.toFixed(3))
-
-// ---------------------------------------------------------------- the source
 
 const source = readFileSync('new_logo.svg', 'utf8')
 
@@ -74,12 +36,6 @@ const body = source
   .replace(/<metadata>[\s\S]*?<\/metadata>/g, '')
   .replace(/<title>[\s\S]*?<\/title>/g, '')
 
-/**
- * The backdrop is whichever rect covers the whole canvas. Taking it by shape
- * rather than by its literal attributes means a recoloured logo still works,
- * and a logo drawn without one stops the build instead of producing a tile
- * with nothing behind the mark.
- */
 const covers = (tag: string) => {
   const read = (name: string, fallback: number) => {
     const found = new RegExp(`\\b${name}="([^"]*)"`).exec(tag)?.[1]
@@ -104,23 +60,12 @@ if (!colour) throw new Error(`new_logo.svg: the backdrop rect has no fill (${bac
 
 const mark = body.replace(backdrop, '')
 
-// ------------------------------------------------- rasterising and measuring
-
 const work = mkdtempSync(join(tmpdir(), 'chameleon-icon-'))
 
 type Bitmap = { width: number; height: number; pixels: Buffer }
 
-/**
- * `noUncheckedIndexedAccess` types every byte as possibly missing. The loops
- * below walk buffers they sized themselves, so each read is in bounds by
- * construction — said once here rather than at every subscript.
- */
 const byte = (data: Buffer, at: number) => data[at] as number
 
-/**
- * Enough of a PNG reader for what qlmanage writes: 8-bit RGBA, uninterlaced.
- * Anything else is refused rather than misread.
- */
 const decode = (file: string): Bitmap => {
   const png = readFileSync(file)
   if (png.readUInt32BE(0) !== 0x89504e47) throw new Error(`${file}: not a PNG`)
@@ -181,7 +126,7 @@ const encode = ({ width, height, pixels }: Bitmap) => {
   const stride = width * 4
   const raw = Buffer.alloc(height * (stride + 1))
   for (let y = 0; y < height; y += 1) {
-    raw[y * (stride + 1)] = 0 // no filtering; deflate carries the flat areas
+    raw[y * (stride + 1)] = 0
     pixels.copy(raw, y * (stride + 1) + 1, y * stride, y * stride + stride)
   }
 
@@ -197,8 +142,8 @@ const encode = ({ width, height, pixels }: Bitmap) => {
   const header = Buffer.alloc(13)
   header.writeUInt32BE(width, 0)
   header.writeUInt32BE(height, 4)
-  header[8] = 8 // bits per channel
-  header[9] = 6 // RGBA
+  header[8] = 8
+  header[9] = 6
 
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
@@ -208,19 +153,6 @@ const encode = ({ width, height, pixels }: Bitmap) => {
   ])
 }
 
-/**
- * qlmanage is the only SVG rasteriser guaranteed to be on a Mac, and it has
- * no transparency: every thumbnail comes back flattened onto white. An icon
- * without an alpha channel is no icon at all — the rounded corners would be
- * white squares — so the drawing goes through twice, once over white and once
- * over black, and the two are subtracted.
- *
- * Compositing is linear, so a pixel reads `c·a + bg·(1 - a)`. Over black that
- * leaves `c·a`; over white it leaves `c·a + 255 - 255a`. The difference is
- * `255(1 - a)`, which gives the coverage, and dividing the black pass by it
- * gives the colour back. Edges and the shadow recover exactly, not by
- * guessing a key colour out of the artwork.
- */
 const render = (content: string, viewBox: string, size: number, name: string): Bitmap => {
   const [x, y, width, height] = viewBox.split(' ').map(Number)
 
@@ -261,7 +193,6 @@ const render = (content: string, viewBox: string, size: number, name: string): B
   return { width: white.width, height: white.height, pixels }
 }
 
-/** The bounds of everything that inked. */
 const inked = ({ width, height, pixels }: Bitmap) => {
   let left = width
   let top = height
@@ -280,7 +211,6 @@ const inked = ({ width, height, pixels }: Bitmap) => {
   return { left, top, right, bottom }
 }
 
-/* Measured on a square canvas so one scale converts both axes back. */
 const span = Math.max(boxWidth, boxHeight)
 const spanX = boxX + (boxWidth - span) / 2
 const spanY = boxY + (boxHeight - span) / 2
@@ -298,15 +228,6 @@ const markBox = [
   round(markSide)
 ].join(' ')
 
-// ------------------------------------------------------------- the icon tile
-
-/**
- * The tile outline, with corners that ease into the straight edges instead of
- * meeting them at a circular arc. Each corner is a bezier, a shortened arc and
- * a second bezier; the smoothing decides how much of the quarter-turn is left
- * to the arc. At smoothing 0 the beziers collapse and this is an ordinary
- * rounded rect, which is the check that the arithmetic is right.
- */
 const squircle = (side: number, radius: number, smoothing: number) => {
   const radians = (degrees: number) => (degrees * Math.PI) / 180
 
@@ -322,7 +243,6 @@ const squircle = (side: number, radius: number, smoothing: number) => {
   const long = a + b + c
   const edge = side - reach * 2
 
-  /* Clockwise from the top edge: corner, side, corner, side, and so on. */
   const n = round
   return [
     `M ${n(side - reach)} 0`,
@@ -345,7 +265,6 @@ const squircle = (side: number, radius: number, smoothing: number) => {
   ].join(' ')
 }
 
-/** The brand colour, nudged towards white or black for the tile's shading. */
 const shade = (hex: string, towards: number, amount: number) => {
   const digits = hex.replace('#', '')
   const full = digits.length === 3 ? [...digits].map((d) => d + d).join('') : digits
@@ -379,9 +298,6 @@ const artwork =
 const canvasBox = `0 0 ${CANVAS} ${CANVAS}`
 const icon = `<svg ${NS} viewBox="${canvasBox}" width="${CANVAS}" height="${CANVAS}">${artwork}</svg>`
 
-// --------------------------------------------------------------- the outputs
-
-/* The square mark, for anywhere that wants to cut its own shape. */
 const square = Math.min(boxWidth, boxHeight)
 const squareBox = `${boxX + (boxWidth - square) / 2} ${boxY + (boxHeight - square) / 2} ${square} ${square}`
 writeFileSync(
@@ -389,7 +305,6 @@ writeFileSync(
   `<svg ${NS} viewBox="${squareBox}" width="${CANVAS}" height="${CANVAS}">${body}</svg>\n`
 )
 
-/* The README gets the icon itself, so the page and the Dock agree. */
 writeFileSync('docs/logo.svg', `${icon}\n`)
 
 writeFileSync('src-tauri/icons/source.png', encode(render(artwork, canvasBox, CANVAS, 'icon')))
@@ -398,8 +313,6 @@ execFileSync('node_modules/.bin/tauri', ['icon', 'src-tauri/icons/source.png'], 
   stdio: 'ignore'
 })
 
-/* `tauri icon` writes every platform it knows and has no way to ask for
-   fewer. This app is desktop only, so the phone sets go straight back out. */
 for (const mobile of ['android', 'ios']) {
   rmSync(join('src-tauri/icons', mobile), { recursive: true, force: true })
 }

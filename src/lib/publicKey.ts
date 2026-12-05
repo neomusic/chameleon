@@ -1,7 +1,6 @@
 import { io } from './io'
 import { expandHome } from './paths'
 
-/** `<type> <blob> <comment>` → `{ type, blob }`, or undefined if unreadable. */
 export async function readPublicKey(
   path: string | undefined
 ): Promise<{ type: string; blob: string } | undefined> {
@@ -18,7 +17,6 @@ export async function readPublicKeyBlob(path: string | undefined): Promise<strin
   return (await readPublicKey(path))?.blob
 }
 
-/** OpenSSH SHA256 fingerprint: sha256 of the raw blob, base64, unpadded. */
 export async function fingerprintOf(blob: string): Promise<string> {
   const raw = Uint8Array.from(atob(blob), (char) => char.charCodeAt(0))
   const digest = await crypto.subtle.digest('SHA-256', raw)

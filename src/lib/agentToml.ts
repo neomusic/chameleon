@@ -1,18 +1,6 @@
 import { io } from './io'
 import { paths } from './paths'
 
-/**
- * `~/.config/1Password/ssh/agent.toml` decides which vaults the SSH agent is
- * willing to serve. A key that seems missing is almost always a vault that was
- * never switched on — which is exactly what happened with the "work" vault
- * here, and is invisible from anywhere else.
- *
- * The file belongs to 1Password and ships with a long explanatory header, so
- * this does the smallest possible surgery: it appends or removes one
- * `[[ssh-keys]]` block and leaves every other byte alone. No markers, no
- * regeneration.
- */
-
 export interface SshKeysEntry {
   vault?: string
   item?: string
@@ -26,7 +14,6 @@ export async function readAgentToml(): Promise<string> {
   }
 }
 
-/** The `[[ssh-keys]]` blocks, in file order. */
 function parseEntries(content: string): SshKeysEntry[] {
   const entries: SshKeysEntry[] = []
   let current: SshKeysEntry | undefined
@@ -64,7 +51,6 @@ export function enabledVaults(content: string): string[] {
   ]
 }
 
-/** Appends a vault block. Returns the content unchanged if already present. */
 export function addVault(content: string, vault: string): string {
   if (enabledVaults(content).includes(vault)) return content
   const base = content.trimEnd()
@@ -78,11 +64,6 @@ export function addVault(content: string, vault: string): string {
   return `${base}${block}\n`
 }
 
-/**
- * Removes the block enabling a vault, along with a comment run directly above
- * it only when that comment is one we wrote — the same rule as everywhere
- * else: do not delete lines a human typed.
- */
 export function removeVault(content: string, vault: string): string {
   const lines = content.split('\n')
   const kept: string[] = []
@@ -96,7 +77,6 @@ export function removeVault(content: string, vault: string): string {
       continue
     }
 
-    // Collect the block to find out whether it is the one being removed.
     const body: string[] = []
     let cursor = index + 1
     while (cursor < lines.length && !/^\s*\[/.test(stripComment(lines[cursor] ?? '').trim())) {

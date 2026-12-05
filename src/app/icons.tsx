@@ -44,14 +44,6 @@ import refreshFilled from '@boxicons/core/svg/filled/bx-refresh-ccw-alt.svg?raw'
 import downloadBasic from '@boxicons/core/svg/basic/bx-archive-arrow-down.svg?raw'
 import downloadFilled from '@boxicons/core/svg/filled/bx-archive-arrow-down.svg?raw'
 
-/**
- * Boxicons duotone.
- *
- * Boxicons renders duotone by layering its two sets rather than shipping a
- * third one: the filled glyph underneath, tinted and faded, with the outline
- * on top. Both layers come from the npm package, so nothing is fetched at
- * runtime.
- */
 const SETS = {
   folder: [folderBasic, folderFilled],
   folderOpen: [folderOpenBasic, folderOpenFilled],

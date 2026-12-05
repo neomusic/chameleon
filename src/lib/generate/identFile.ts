@@ -1,14 +1,8 @@
 import { findKey, type Manifest, type Profile } from '@shared/manifest'
 import { contractHome, paths } from '../paths'
 
-/**
- * A whole ident-<id>.gitconfig. These files belong to the app and are
- * rewritten end to end.
- *
- * The signer is derived, not asked: op-ssh-sign can only sign with keys held
- * in 1Password, so a key on disk has to fall back to ssh-keygen. Getting it
- * wrong makes every commit in those folders fail.
- */
+// The signer is derived, not asked: op-ssh-sign only signs with keys held in
+// 1Password, so a key on disk falls back to ssh-keygen.
 export function renderIdentFile(manifest: Manifest, profile: Profile): string {
   const key = findKey(manifest, profile.key)
   const signingKey =

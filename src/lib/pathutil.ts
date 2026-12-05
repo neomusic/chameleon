@@ -1,11 +1,3 @@
-/**
- * Path helpers as pure string functions.
- *
- * The logic in src/lib runs inside the webview, where `node:path` does not
- * exist, so these replace the handful of helpers that were used. Only POSIX
- * paths matter here: this app is macOS-only by nature.
- */
-
 export function joinPath(...parts: string[]): string {
   return normalizePath(
     parts
@@ -14,7 +6,6 @@ export function joinPath(...parts: string[]): string {
   )
 }
 
-/** Collapses `//`, resolves `.` and `..`, keeps a leading slash. */
 export function normalizePath(input: string): string {
   const absolute = input.startsWith('/')
   const stack: string[] = []
