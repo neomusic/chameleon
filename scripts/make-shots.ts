@@ -41,12 +41,18 @@ const dock = (active: string): string => {
     ['shield', 'bx-check-shield', '2', ''],
     ['changes', 'bx-pencil', '4', 'accent']
   ]
-  return `<div class="dock-wrap"><nav class="dock" style="height:90px">${items
+  // The magnified item stands in for "the pointer is here", so these two
+  // numbers have to track Dock.tsx's `magnified` and the top of its
+  // `glyphScale` range or the README stops showing what the app does. No
+  // explicit height on the nav either: letting its padding size it is the
+  // whole point of the symmetric padding in the stylesheet, and pinning a
+  // height here would hide it.
+  return `<div class="dock-wrap"><nav class="dock">${items
     .map(([id, glyph, badge, accent]) => {
       const on = id === active
-      const size = on ? 62 : 46
+      const size = on ? 57 : 46
       return `<button class="dock-item" aria-current="${String(on)}" style="width:${size}px;height:${size}px">
-        <span class="dock-glyph" style="transform:scale(${on ? 1.3 : 1})">${icon(glyph, 20)}</span>
+        <span class="dock-glyph" style="transform:scale(${on ? 1.175 : 1})">${icon(glyph, 20)}</span>
         ${badge ? `<span class="dock-badge${accent ? ' accent' : ''}">${badge}</span>` : ''}
         <span class="dock-dot"></span>
       </button>`
