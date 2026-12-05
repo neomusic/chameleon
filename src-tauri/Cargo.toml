@@ -11,7 +11,11 @@ name = "chameleon_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
-tauri-build = { version = "2", features = [] }
+# `codegen` moves the context — icons and frontend assets included — into the
+# build script, so changing an icon rebuilds it. With the `generate_context!`
+# macro the icons are baked in at macro expansion and a new logo is only
+# picked up when the crate happens to recompile for some other reason.
+tauri-build = { version = "2", features = ["codegen"] }
 
 [dependencies]
 tauri = { version = "2", features = [] }

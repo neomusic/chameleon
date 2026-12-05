@@ -333,6 +333,6 @@ pub fn run() {
             remove_file,
             run_command
         ])
-        .run(tauri::generate_context!())
+        .run(tauri::tauri_build_context!())
         .expect("error while running the application");
 }
