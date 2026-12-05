@@ -1,3 +1,4 @@
+import { type ReactNode } from 'react'
 import folderBasic from '@boxicons/core/svg/basic/bx-folder.svg?raw'
 import folderFilled from '@boxicons/core/svg/filled/bx-folder.svg?raw'
 import folderOpenBasic from '@boxicons/core/svg/basic/bx-folder-open.svg?raw'
@@ -92,7 +93,7 @@ export function Icon({
   name: IconName
   size?: number
   className?: string
-}): JSX.Element {
+}): ReactNode {
   const [basic, filled] = SETS[name]
   return (
     <svg
