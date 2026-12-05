@@ -64,6 +64,19 @@ export function Dock({
   const navRef = useRef<HTMLElement>(null)
   const [tucked, setTucked] = useState(false)
 
+  /**
+   * How close to the bottom edge the pointer has to get before the dock
+   * comes back out whatever else is going on. Tucking away from a form
+   * control is right until it is the *only* way to another tab: with the
+   * rule editor open, its fields cover the dock's resting position for as
+   * long as the editor is open, which left a mouse-only user with no path
+   * to another screen at all — and the editor's own hint sends them to the
+   * Keys tab. This is the macOS "hide the Dock automatically" bargain: it
+   * stays out of the way until you deliberately reach for the edge.
+   */
+  const REVEAL_EDGE = 16
+  const pointerAtEdge = useRef(false)
+
   // CSS transitions can be blunted app-wide from one media-query block, but
   // this dock's magnification is driven straight out of a pointer position
   // and a spring, which no stylesheet can reach. `useReducedMotion` mirrors
@@ -140,7 +153,7 @@ export function Dock({
       // what else is going on.
       const dockFocused = active !== null && nav.contains(active)
 
-      setTucked((obstructed || formFocused) && !dockFocused)
+      setTucked((obstructed || formFocused) && !dockFocused && !pointerAtEdge.current)
     }
 
     // Several of the listeners below can fire in the same tick (a scroll
@@ -150,11 +163,22 @@ export function Dock({
       if (!frame) frame = requestAnimationFrame(measure)
     }
 
+    // Reaching for the bottom edge is the one gesture that outranks
+    // "something is in the way", so it only re-measures when the answer
+    // actually flips rather than on every pixel of travel.
+    const trackPointer = (event: PointerEvent): void => {
+      const atEdge = event.clientY >= window.innerHeight - REVEAL_EDGE
+      if (atEdge === pointerAtEdge.current) return
+      pointerAtEdge.current = atEdge
+      schedule()
+    }
+
     schedule()
     main.addEventListener('scroll', schedule)
     window.addEventListener('resize', schedule)
     document.addEventListener('focusin', schedule)
     document.addEventListener('focusout', schedule)
+    window.addEventListener('pointermove', trackPointer)
     const observer = new MutationObserver(schedule)
     observer.observe(main, { childList: true, subtree: true })
 
@@ -164,6 +188,7 @@ export function Dock({
       window.removeEventListener('resize', schedule)
       document.removeEventListener('focusin', schedule)
       document.removeEventListener('focusout', schedule)
+      window.removeEventListener('pointermove', trackPointer)
       observer.disconnect()
     }
   }, [mainRef])
