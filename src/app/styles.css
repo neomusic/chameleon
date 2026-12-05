@@ -957,6 +957,7 @@ pre.diff .hunk {
   border: 1px solid var(--line-strong);
   background: color-mix(in srgb, var(--surface-2) 85%, transparent);
   color: var(--text-dim);
+  text-decoration: none;
   cursor: pointer;
   pointer-events: auto;
   transition: color 140ms ease, border-color 140ms ease, background 140ms ease;
@@ -1001,13 +1002,13 @@ pre.diff .hunk {
  * mixed to one recipe. The disc behind it stays at 12% for the same reason:
  * lime turns olive against the indigo well before blue would have.
  */
-.dock-item[aria-current='true'] {
+.dock-item[aria-current='page'] {
   color: var(--lime);
   background: color-mix(in srgb, var(--lime) 12%, transparent);
   border-color: color-mix(in srgb, var(--lime) 52%, transparent);
 }
 
-.dock-item[aria-current='true'] .icon-back {
+.dock-item[aria-current='page'] .icon-back {
   fill: var(--lime);
   opacity: 0.35;
 }
@@ -1030,7 +1031,7 @@ pre.diff .hunk {
   transition: opacity 160ms ease;
 }
 
-.dock-item[aria-current='true'] .dock-dot {
+.dock-item[aria-current='page'] .dock-dot {
   opacity: 1;
 }
 

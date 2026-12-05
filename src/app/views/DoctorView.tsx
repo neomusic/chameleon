@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import type { Check, CheckStatus } from '@shared/types'
+import type { CheckStatus } from '@shared/types'
+import { useAppState } from '../AppState'
 import { Icon } from '../icons'
 import { Card, Empty, Rows, Status, Toolbar } from '../ui'
 
@@ -10,15 +11,8 @@ const GROUPS: { status: CheckStatus; title: string; sub: string }[] = [
   { status: 'skip', title: 'Inconclusive', sub: 'usually a flaky network' }
 ]
 
-export function DoctorView({
-  checks,
-  onRun,
-  busy
-}: {
-  checks: Check[]
-  onRun: () => void
-  busy: boolean
-}): ReactNode {
+export function DoctorView(): ReactNode {
+  const { checks, runDoctor: onRun, checksBusy: busy } = useAppState()
   return (
     <>
       <Toolbar>

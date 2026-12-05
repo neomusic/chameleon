@@ -3,10 +3,11 @@ import { addVault, enabledVaults, readAgentToml, removeVault } from '@lib/agentT
 import { io } from '@lib/io'
 import { createSshKey, listVaults, writePublicKey } from '@lib/onepassword'
 import { paths } from '@lib/paths'
-import type { ImportedKey, Manifest } from '@shared/manifest'
+import type { ImportedKey } from '@shared/manifest'
 import type { AgentKey, DiskKey, OnePasswordState } from '@shared/types'
+import { useAppState } from '../AppState'
 import { Icon, type IconName } from '../icons'
-import { Card, Field, Notice, Rows } from '../ui'
+import { Card, Empty, Field, Notice, Rows } from '../ui'
 
 /**
  * A key removed a moment ago, kept around only long enough to be undone.
@@ -22,28 +23,10 @@ interface PendingDelete {
 /** How long a removed key stays undoable — mirrors FoldersView's rule undo. */
 const UNDO_WINDOW_MS = 8000
 
-export function KeysView({
-  manifest,
-  agent,
-  disk,
-  onePassword,
-  onChange,
-  onRefresh,
-  onAnnounce
-}: {
-  manifest: Manifest
-  agent: AgentKey[]
-  disk: DiskKey[]
-  onePassword: OnePasswordState | undefined
-  onChange: (manifest: Manifest) => void
-  onRefresh: () => void
-  onAnnounce: (message: string) => void
-}): ReactNode {
+export function KeysView(): ReactNode {
+  const { manifest, agent, disk, onePassword, setManifest, refreshKeys, announce } = useAppState()
+
   const [error, setError] = useState<string>()
-  const imported = new Set(manifest.keys.map((key) => key.fingerprint ?? key.label))
-  const available = agent.filter((key) => !imported.has(key.fingerprint))
-  const usedBy = (label: string): string[] =>
-    manifest.profiles.filter((profile) => profile.key === label).map((profile) => profile.id)
 
   // Deleting an imported key is only ever offered while it's unused (the
   // trash button below is disabled otherwise), so there is no manifest
@@ -52,6 +35,16 @@ export function KeysView({
   const [pendingDeletes, setPendingDeletes] = useState<PendingDelete[]>([])
   const nextDeleteId = useRef(0)
   const deleteTimers = useRef(new Map<number, ReturnType<typeof setTimeout>>())
+
+  if (!manifest) return <Empty>loading…</Empty>
+
+  const onChange = setManifest
+  const onRefresh = refreshKeys
+  const onAnnounce = announce
+  const imported = new Set(manifest.keys.map((key) => key.fingerprint ?? key.label))
+  const available = agent.filter((key) => !imported.has(key.fingerprint))
+  const usedBy = (label: string): string[] =>
+    manifest.profiles.filter((profile) => profile.key === label).map((profile) => profile.id)
 
   const removeKey = (key: ImportedKey): void => {
     const index = manifest.keys.findIndex((other) => other.label === key.label)

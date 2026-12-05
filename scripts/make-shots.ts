@@ -41,21 +41,18 @@ const dock = (active: string): string => {
     ['shield', 'bx-check-shield', '2', ''],
     ['changes', 'bx-pencil', '4', 'accent']
   ]
-  // The magnified item stands in for "the pointer is here", so these two
-  // numbers have to track Dock.tsx's `magnified` and the top of its
-  // `glyphScale` range or the README stops showing what the app does. No
-  // explicit height on the nav either: letting its padding size it is the
-  // whole point of the symmetric padding in the stylesheet, and pinning a
-  // height here would hide it.
+  // 57px and scale(1.175) have to track Dock.tsx's `magnified` and the top
+  // of its `glyphScale` range, since this stands in for "the pointer is
+  // here" rather than running the real spring.
   return `<div class="dock-wrap"><nav class="dock">${items
     .map(([id, glyph, badge, accent]) => {
       const on = id === active
       const size = on ? 57 : 46
-      return `<button class="dock-item" aria-current="${String(on)}" style="width:${size}px;height:${size}px">
+      return `<a class="dock-item"${on ? ' aria-current="page"' : ''} style="width:${size}px;height:${size}px">
         <span class="dock-glyph" style="transform:scale(${on ? 1.175 : 1})">${icon(glyph, 20)}</span>
         ${badge ? `<span class="dock-badge${accent ? ' accent' : ''}">${badge}</span>` : ''}
         <span class="dock-dot"></span>
-      </button>`
+      </a>`
     })
     .join('')}</nav></div>`
 }

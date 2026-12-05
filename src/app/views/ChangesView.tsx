@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
-import type { ApplyOutcome, BackupIndex, FilePlan, GeneratePlan } from '@shared/types'
+import type { BackupIndex, FilePlan, GeneratePlan } from '@shared/types'
+import { useAppState } from '../AppState'
 import { Icon } from '../icons'
 import { Card, Diff, Empty, Notice, Rows, short, Switch, Toolbar } from '../ui'
 
@@ -48,29 +49,20 @@ function stripDiffHeader(diff: string): string {
   return diff.replace(/^Index: [^\n]*\n=+\n/, '')
 }
 
-export function ChangesView({
-  plan,
-  backups,
-  outcome,
-  error,
-  applying,
-  removeOrphans,
-  onToggleOrphans,
-  onApply,
-  onRestore,
-  onAnnounce
-}: {
-  plan: GeneratePlan | undefined
-  backups: BackupIndex[]
-  outcome: ApplyOutcome | undefined
-  error: string | undefined
-  applying: boolean
-  removeOrphans: boolean
-  onToggleOrphans: (value: boolean) => void
-  onApply: () => void
-  onRestore: (id: string) => void
-  onAnnounce: (message: string) => void
-}): ReactNode {
+export function ChangesView(): ReactNode {
+  const {
+    plan,
+    backups,
+    outcome,
+    applyError: error,
+    busy,
+    removeOrphans,
+    setRemoveOrphans: onToggleOrphans,
+    apply: onApply,
+    restore: onRestore,
+    announce: onAnnounce
+  } = useAppState()
+  const applying = busy['apply'] ?? false
   const changed = plan?.files.filter((file) => file.changed) ?? []
 
   // F18: which files' diffs are expanded, tracked here instead of left to

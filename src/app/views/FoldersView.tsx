@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { validateManifest } from '@lib/manifest'
 import {
   defaultProfile,
   findKey,
@@ -9,22 +10,10 @@ import {
   type Profile
 } from '@shared/manifest'
 import type { Check } from '@shared/types'
+import { useAppState } from '../AppState'
 import { Icon } from '../icons'
-import { Card, Field, Notice, Segmented, Status, Toolbar } from '../ui'
+import { Card, Empty, Field, Notice, Segmented, Status, Toolbar } from '../ui'
 import { FolderEditor } from './FolderEditor'
-
-/**
- * The rule currently open in the editor. This used to be local state here,
- * which meant switching tabs — App.tsx unmounts this whole view rather than
- * hiding it — threw an in-progress draft away with no warning. It now lives
- * in App and is simply handed down, so a trip to another tab and back finds
- * the draft exactly as it was left. `index` is -1 for a new rule that has
- * not been added to the manifest yet.
- */
-export interface EditingState {
-  index: number
-  draft: Profile
-}
 
 /**
  * A rule removed a moment ago, kept around only long enough to be undone.
@@ -42,27 +31,8 @@ interface PendingDelete {
  * to, short enough that the list doesn't accumulate stale offers forever. */
 const UNDO_WINDOW_MS = 8000
 
-export function FoldersView({
-  manifest,
-  checks,
-  notes,
-  validate,
-  onChange,
-  editing,
-  onEditingChange,
-  onAnnounce
-}: {
-  manifest: Manifest
-  checks: Check[]
-  notes: string[]
-  validate: (manifest: Manifest) => string[]
-  onChange: (manifest: Manifest) => void
-  editing: EditingState | undefined
-  onEditingChange: (editing: EditingState | undefined) => void
-  onAnnounce: (message: string) => void
-}): ReactNode {
-  const rules = folderRules(manifest)
-  const fallback = defaultProfile(manifest)
+export function FoldersView(): ReactNode {
+  const { manifest, checks, notes, setManifest, editing, setEditing, announce } = useAppState()
 
   // One entry per rule that's been removed and not yet either confirmed gone
   // (its timer ran out) or brought back (Undo). An array rather than a
@@ -104,6 +74,16 @@ export function FoldersView({
     if (editing.index === -1) editorRef.current?.scrollIntoView({ block: 'nearest' })
     else rowRef.current?.scrollIntoView({ block: 'nearest' })
   }, [editing?.index])
+
+  if (!manifest) return <Empty>loading…</Empty>
+
+  const onChange = setManifest
+  const onEditingChange = setEditing
+  const onAnnounce = announce
+  const validate = (candidate: Manifest): string[] => validateManifest(candidate).errors
+
+  const rules = folderRules(manifest)
+  const fallback = defaultProfile(manifest)
 
   const commit = (): void => {
     if (!editing) return

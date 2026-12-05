@@ -1,20 +1,12 @@
 import { useState, type ReactNode } from 'react'
 import { alignRepos } from '@lib/cli'
-import type { RepoScan } from '@shared/types'
+import { useAppState } from '../AppState'
 import { Icon } from '../icons'
 import { Card, Empty, Notice, Rows, short, Switch, Toolbar } from '../ui'
 
-export function ReposView({
-  scan,
-  error,
-  onRescan,
-  busy
-}: {
-  scan: RepoScan | undefined
-  error: string | undefined
-  onRescan: () => void
-  busy: boolean
-}): ReactNode {
+export function ReposView(): ReactNode {
+  const { scan, scanError: error, runScan: onRescan, busy: appBusy } = useAppState()
+  const busy = appBusy['scan'] ?? false
   // Whether to pass --locals to the CLI. Off by default: writing into a
   // repo's local .git/config is a second, separate kind of write (it is
   // what makes GUI clients that ignore includeIf see the right identity),
