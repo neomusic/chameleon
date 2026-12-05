@@ -5,3 +5,4 @@ src-tauri/target/
 *.log
 src-tauri/gen/
 *.tsbuildinfo
+.megamemory/
