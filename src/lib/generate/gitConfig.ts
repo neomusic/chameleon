@@ -3,7 +3,7 @@ import { contractHome, identFile } from '../paths'
 
 // Trailing slash makes a rule recursive; order is the precedence (git applies
 // every matching include in file order, last one wins).
-export function renderGitConfig(manifest: Manifest): string {
+export const renderGitConfig = (manifest: Manifest): string => {
   const fallback = defaultProfile(manifest)
   const lines = [
     fallback
@@ -26,6 +26,6 @@ export function renderGitConfig(manifest: Manifest): string {
   return lines.join('\n')
 }
 
-function withTrailingSlash(folder: string): string {
+const withTrailingSlash = (folder: string): string => {
   return folder.endsWith('/') ? folder : `${folder}/`
 }

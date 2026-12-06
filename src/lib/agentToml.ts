@@ -6,7 +6,7 @@ export interface SshKeysEntry {
   item?: string
 }
 
-export async function readAgentToml(): Promise<string> {
+export const readAgentToml = async (): Promise<string> => {
   try {
     return await io().readText(paths.agentToml)
   } catch {
@@ -14,7 +14,7 @@ export async function readAgentToml(): Promise<string> {
   }
 }
 
-function parseEntries(content: string): SshKeysEntry[] {
+const parseEntries = (content: string): SshKeysEntry[] => {
   const entries: SshKeysEntry[] = []
   let current: SshKeysEntry | undefined
 
@@ -41,7 +41,7 @@ function parseEntries(content: string): SshKeysEntry[] {
   return entries
 }
 
-export function enabledVaults(content: string): string[] {
+export const enabledVaults = (content: string): string[] => {
   return [
     ...new Set(
       parseEntries(content)
@@ -51,7 +51,7 @@ export function enabledVaults(content: string): string[] {
   ]
 }
 
-export function addVault(content: string, vault: string): string {
+export const addVault = (content: string, vault: string): string => {
   if (enabledVaults(content).includes(vault)) return content
   const base = content.trimEnd()
   const block = [
@@ -64,7 +64,7 @@ export function addVault(content: string, vault: string): string {
   return `${base}${block}\n`
 }
 
-export function removeVault(content: string, vault: string): string {
+export const removeVault = (content: string, vault: string): string => {
   const lines = content.split('\n')
   const kept: string[] = []
 
@@ -106,7 +106,7 @@ export function removeVault(content: string, vault: string): string {
   return `${kept.join('\n').trimEnd()}\n`
 }
 
-function stripComment(line: string): string {
+const stripComment = (line: string): string => {
   const index = line.indexOf('#')
   return index === -1 ? line : line.slice(0, index)
 }

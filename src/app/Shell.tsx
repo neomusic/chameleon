@@ -7,7 +7,7 @@ import { Dock, type DockEntry } from './Dock'
 import { NAV } from './nav'
 import { Formatted, Notice, ToolbarSlot } from './ui'
 
-export function Shell(): ReactNode {
+export const Shell = (): ReactNode => {
   const intl = useIntl()
   const { pathname } = useLocation()
   const navigate = useNavigate()

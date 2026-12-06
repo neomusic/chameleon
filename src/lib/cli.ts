@@ -3,7 +3,7 @@ import type { RepoScan } from '@shared/types'
 import { io } from './io'
 import { contractHome, paths } from './paths'
 
-function cliFailed(code: number | null, stderr: string): LocalizedError {
+const cliFailed = (code: number | null, stderr: string): LocalizedError => {
   const suffix = stderr ? `\n${stderr.trim()}` : ''
   const path = contractHome(paths.identityCli)
   return new LocalizedError(
@@ -12,7 +12,7 @@ function cliFailed(code: number | null, stderr: string): LocalizedError {
   )
 }
 
-export async function scanRepos(): Promise<RepoScan> {
+export const scanRepos = async (): Promise<RepoScan> => {
   const result = await io().run(paths.identityCli, ['--json'], { timeoutMs: 120_000 })
 
   if (result.timedOut) {
@@ -33,7 +33,7 @@ export async function scanRepos(): Promise<RepoScan> {
   }
 }
 
-export async function alignRepos(options: { locals: boolean }): Promise<string> {
+export const alignRepos = async (options: { locals: boolean }): Promise<string> => {
   const args = options.locals ? ['--apply', '--locals'] : ['--apply']
   const result = await io().run(paths.identityCli, args, { timeoutMs: 120_000 })
 

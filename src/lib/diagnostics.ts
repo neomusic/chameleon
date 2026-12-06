@@ -8,7 +8,7 @@ import { contractHome, expandHome, paths } from './paths'
 import { joinPath } from './pathutil'
 import { readPublicKeyBlob } from './publicKey'
 
-export async function runChecks(manifest: Manifest): Promise<Check[]> {
+export const runChecks = async (manifest: Manifest): Promise<Check[]> => {
   const checks: Check[] = []
   const accounts = new Map<string, string>()
 
@@ -34,13 +34,13 @@ export async function runChecks(manifest: Manifest): Promise<Check[]> {
   return checks
 }
 
-function make(
+const make = (
   id: string,
   title: Msg,
   status: CheckStatus,
   detail: Msg,
   extra: { fix?: Msg; profileId?: string } = {}
-): Check {
+): Check => {
   return {
     id,
     title,
@@ -51,10 +51,10 @@ function make(
   }
 }
 
-async function checkAlias(
+const checkAlias = async (
   manifest: Manifest,
   profile: Profile
-): Promise<{ check: Check; account?: string }> {
+): Promise<{ check: Check; account?: string }> => {
   const id = `alias:${profile.id}`
   const title: Msg = { id: 'check.alias.title' }
 
@@ -108,7 +108,7 @@ async function checkAlias(
   }
 }
 
-async function checkSingleKeyOffered(profile: Profile): Promise<Check> {
+const checkSingleKeyOffered = async (profile: Profile): Promise<Check> => {
   const result = await io().run('ssh', ['-G', profile.alias], { timeoutMs: 8_000 })
   const lines = result.stdout.split('\n')
   const files = lines.filter((line) => line.startsWith('identityfile ')).map((l) => l.slice(13))
@@ -141,7 +141,7 @@ async function checkSingleKeyOffered(profile: Profile): Promise<Check> {
   )
 }
 
-async function checkHostLocked(host: string): Promise<Check> {
+const checkHostLocked = async (host: string): Promise<Check> => {
   const result = await io().run('ssh', ['-o', 'ConnectTimeout=10', '-T', `git@${host}`], {
     timeoutMs: 25_000
   })
@@ -170,11 +170,11 @@ async function checkHostLocked(host: string): Promise<Check> {
 
 // GitHub keeps authentication and signing keys in two separate lists; a key
 // registered only for auth makes signed commits show as Unverified.
-async function checkKeyRegistered(
+const checkKeyRegistered = async (
   manifest: Manifest,
   profile: Profile,
   account: string
-): Promise<Check[]> {
+): Promise<Check[]> => {
   const blob = await readPublicKeyBlob(findKey(manifest, profile.key)?.publicKeyFile)
   if (!blob || !profile.host.endsWith('github.com')) return []
 
@@ -212,7 +212,7 @@ async function checkKeyRegistered(
   ]
 }
 
-async function checkAgentServesKeys(manifest: Manifest): Promise<Check[]> {
+const checkAgentServesKeys = async (manifest: Manifest): Promise<Check[]> => {
   const used = manifest.profiles
     .map((profile) => ({ profile, key: findKey(manifest, profile.key) }))
     .filter((pair) => pair.key?.source === '1password')
@@ -262,7 +262,7 @@ async function checkAgentServesKeys(manifest: Manifest): Promise<Check[]> {
   return checks
 }
 
-async function checkFolderResolution(manifest: Manifest): Promise<Check[]> {
+const checkFolderResolution = async (manifest: Manifest): Promise<Check[]> => {
   const towerAvailable = await io().exists(paths.towerGit)
   const checks: Check[] = []
 
@@ -325,7 +325,7 @@ async function checkFolderResolution(manifest: Manifest): Promise<Check[]> {
   return checks
 }
 
-async function findProbeRepo(manifest: Manifest, profile: Profile): Promise<string | undefined> {
+const findProbeRepo = async (manifest: Manifest, profile: Profile): Promise<string | undefined> => {
   for (const folder of profile.folders) {
     for (const candidate of await findRepos(expandHome(folder), 3)) {
       if (resolveProfile(manifest, contractHome(candidate))?.id === profile.id) return candidate
@@ -336,7 +336,7 @@ async function findProbeRepo(manifest: Manifest, profile: Profile): Promise<stri
 
 const SKIP_DIRS = new Set(['node_modules', 'Library', 'Applications', 'OrbStack', 'vendor'])
 
-async function findRepos(root: string, maxDepth: number): Promise<string[]> {
+const findRepos = async (root: string, maxDepth: number): Promise<string[]> => {
   let frontier = [root]
 
   for (let depth = 0; depth <= maxDepth && frontier.length > 0; depth += 1) {
@@ -365,7 +365,7 @@ async function findRepos(root: string, maxDepth: number): Promise<string[]> {
   return []
 }
 
-async function checkTowerProfiles(): Promise<Check> {
+const checkTowerProfiles = async (): Promise<Check> => {
   const id = 'tower:profiles'
   const title: Msg = { id: 'check.towerProfiles.title' }
 
@@ -399,7 +399,7 @@ async function checkTowerProfiles(): Promise<Check> {
   }
 }
 
-async function checkPrivateKeysOnDisk(): Promise<Check> {
+const checkPrivateKeysOnDisk = async (): Promise<Check> => {
   const id = 'keys:on-disk'
   const title: Msg = { id: 'check.privateKeysOnDisk.title' }
   const privates = (await listDiskKeys()).filter((key) => key.isPrivate)
@@ -414,14 +414,14 @@ async function checkPrivateKeysOnDisk(): Promise<Check> {
   )
 }
 
-function parseAccount(output: string): string | undefined {
+const parseAccount = (output: string): string | undefined => {
   return (
     /Welcome to GitLab,\s*@?([^!]+)!/i.exec(output)?.[1]?.trim() ??
     /\bHi\s+([^!]+)!/i.exec(output)?.[1]?.trim()
   )
 }
 
-async function gitEmailIn(gitBinary: string, dir: string): Promise<string> {
+const gitEmailIn = async (gitBinary: string, dir: string): Promise<string> => {
   const result = await io().run(gitBinary, ['-C', dir, 'config', 'user.email'], { timeoutMs: 8_000 })
   return result.stdout.trim()
 }

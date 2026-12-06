@@ -22,7 +22,7 @@ import { findKey, resolveProfile } from '../src/shared/manifest'
 
 const line = (label: string): void => console.log(`\n=== ${label} ===`)
 
-async function main(): Promise<void> {
+const main = async (): Promise<void> => {
   // Same logic as the app, different adapter: node instead of the Rust side.
   await initIo(nodeIo)
 
@@ -159,12 +159,12 @@ async function main(): Promise<void> {
   console.log(`  ${sshNow === sshPlan?.before ? 'ok' : 'CHANGED ON DISK'}`)
 }
 
-function firstHostIndex(content: string): number {
+const firstHostIndex = (content: string): number => {
   const match = /^\s*Host\s+/im.exec(content)
   return match?.index ?? Number.MAX_SAFE_INTEGER
 }
 
-function indent(text: string): string {
+const indent = (text: string): string => {
   return text
     .split('\n')
     .map((row) => `  ${row}`)

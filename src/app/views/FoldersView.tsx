@@ -26,7 +26,7 @@ interface PendingDelete {
 
 const UNDO_WINDOW_MS = 8000
 
-export function FoldersView(): ReactNode {
+export const FoldersView = (): ReactNode => {
   const intl = useIntl()
   const { manifest, checks, notes, setManifest, editing, setEditing, announce } = useAppState()
 
@@ -318,7 +318,7 @@ export function FoldersView(): ReactNode {
   )
 }
 
-function Fallback({
+const Fallback = ({
   manifest,
   fallback,
   onChange
@@ -326,7 +326,7 @@ function Fallback({
   manifest: Manifest
   fallback: Profile | undefined
   onChange: (manifest: Manifest) => void
-}): ReactNode {
+}): ReactNode => {
   const intl = useIntl()
   const withoutHome = (profiles: Profile[]): Profile[] =>
     profiles
@@ -394,7 +394,7 @@ function Fallback({
   )
 }
 
-function blankProfile(manifest: Manifest): Profile {
+const blankProfile = (manifest: Manifest): Profile => {
   const n = manifest.profiles.length + 1
   return {
     id: `rule-${n}`,
@@ -409,7 +409,7 @@ function blankProfile(manifest: Manifest): Profile {
   }
 }
 
-function worstStatus(checks: Check[]): Check['status'] {
+const worstStatus = (checks: Check[]): Check['status'] => {
   for (const status of ['fail', 'warn', 'ok'] as const) {
     if (checks.some((check) => check.status === status)) return status
   }

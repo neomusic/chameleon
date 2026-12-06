@@ -28,17 +28,17 @@ export interface Io {
 let current: Io | undefined
 let home = ''
 
-export async function initIo(adapter: Io): Promise<void> {
+export const initIo = async (adapter: Io): Promise<void> => {
   current = adapter
   home = await adapter.homeDir()
 }
 
-export function io(): Io {
+export const io = (): Io => {
   if (!current) throw new Error('initIo() has not been called yet')
   return current
 }
 
-export function homeDir(): string {
+export const homeDir = (): string => {
   if (!home) throw new Error('initIo() has not been called yet')
   return home
 }

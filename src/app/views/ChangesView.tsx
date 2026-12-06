@@ -4,7 +4,7 @@ import { useAppState } from '../AppState'
 import { Icon } from '../icons'
 import { Card, Diff, Empty, Notice, Rows, short, Switch, Toolbar } from '../ui'
 
-function summarizePlan(plan: GeneratePlan, changed: FilePlan[]): string {
+const summarizePlan = (plan: GeneratePlan, changed: FilePlan[]): string => {
   const confined = changed.filter((file) => file.confined).length
   const whole = changed.length - confined
   const parts: string[] = []
@@ -24,11 +24,11 @@ function summarizePlan(plan: GeneratePlan, changed: FilePlan[]): string {
   return summary
 }
 
-function stripDiffHeader(diff: string): string {
+const stripDiffHeader = (diff: string): string => {
   return diff.replace(/^Index: [^\n]*\n=+\n/, '')
 }
 
-export function ChangesView(): ReactNode {
+export const ChangesView = (): ReactNode => {
   const {
     plan,
     backups,

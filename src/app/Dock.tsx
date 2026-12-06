@@ -23,7 +23,7 @@ export interface DockEntry {
   badge?: { value: number; accent?: boolean }
 }
 
-export function Dock({
+export const Dock = ({
   items,
   baseSize = 46,
   magnified = 57,
@@ -33,7 +33,7 @@ export function Dock({
   baseSize?: number
   magnified?: number
   reach?: number
-}): ReactNode {
+}): ReactNode => {
   const pointerX = useMotionValue(Number.POSITIVE_INFINITY)
   const reduceMotion = useReducedMotion()
   const intl = useIntl()
@@ -61,7 +61,7 @@ export function Dock({
   )
 }
 
-function DockButton({
+const DockButton = ({
   item,
   pointerX,
   baseSize,
@@ -73,7 +73,7 @@ function DockButton({
   baseSize: number
   magnified: number
   reach: number
-}): ReactNode {
+}): ReactNode => {
   const ref = useRef<HTMLAnchorElement>(null)
   const [labelled, setLabelled] = useState(false)
 

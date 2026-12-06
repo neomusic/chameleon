@@ -5,22 +5,22 @@ import { formatMsg, type Msg } from '@shared/message'
 import type { CheckStatus } from '@shared/types'
 import { Icon, type IconName } from './icons'
 
-export function Formatted({ msg }: { msg: Msg }): ReactNode {
+export const Formatted = ({ msg }: { msg: Msg }): ReactNode => {
   return formatMsg(useIntl(), msg)
 }
 
-export function short(path: string): string {
+export const short = (path: string): string => {
   return path.replace(/^\/Users\/[^/]+/, '~')
 }
 
 export const ToolbarSlot = createContext<HTMLElement | null>(null)
 
-export function Toolbar({ children }: { children: ReactNode }): ReactNode {
+export const Toolbar = ({ children }: { children: ReactNode }): ReactNode => {
   const slot = useContext(ToolbarSlot)
   return slot ? createPortal(children, slot) : null
 }
 
-export function Card({
+export const Card = ({
   title,
   sub,
   icon,
@@ -34,7 +34,7 @@ export function Card({
   action?: ReactNode
   children?: ReactNode
   flat?: boolean
-}): ReactNode {
+}): ReactNode => {
   return (
     <section className={flat ? 'card flat' : 'card'}>
       {title ? (
@@ -50,11 +50,11 @@ export function Card({
   )
 }
 
-export function Rows({ children }: { children: ReactNode }): ReactNode {
+export const Rows = ({ children }: { children: ReactNode }): ReactNode => {
   return <div className="rows">{children}</div>
 }
 
-export function Empty({ children }: { children: ReactNode }): ReactNode {
+export const Empty = ({ children }: { children: ReactNode }): ReactNode => {
   return <p className="empty">{children}</p>
 }
 
@@ -72,7 +72,7 @@ const STATUS_MESSAGE_ID = {
   skip: 'status.skip'
 } as const
 
-export function Status({ status, label }: { status: CheckStatus; label?: string }): ReactNode {
+export const Status = ({ status, label }: { status: CheckStatus; label?: string }): ReactNode => {
   const intl = useIntl()
   const word = intl.formatMessage({ id: STATUS_MESSAGE_ID[status] })
   const visible = label ?? word
@@ -84,13 +84,13 @@ export function Status({ status, label }: { status: CheckStatus; label?: string 
   )
 }
 
-export function Notice({
+export const Notice = ({
   kind = 'warn',
   children
 }: {
   kind?: 'ok' | 'warn' | 'fail'
   children: ReactNode
-}): ReactNode {
+}): ReactNode => {
   const icon: IconName = kind === 'fail' ? 'alert' : kind === 'ok' ? 'check' : 'warn'
   return (
     <div className={`notice ${kind}`}>
@@ -100,7 +100,7 @@ export function Notice({
   )
 }
 
-export function Field({
+export const Field = ({
   label,
   hint,
   children
@@ -108,7 +108,7 @@ export function Field({
   label: string
   hint?: string
   children: ReactNode
-}): ReactNode {
+}): ReactNode => {
   return (
     <div className="field">
       <div className="field-label label">
@@ -120,7 +120,7 @@ export function Field({
   )
 }
 
-export function Switch({
+export const Switch = ({
   checked,
   disabled,
   onChange,
@@ -130,7 +130,7 @@ export function Switch({
   disabled?: boolean
   onChange: (value: boolean) => void
   children: ReactNode
-}): ReactNode {
+}): ReactNode => {
   return (
     <label className="switch">
       <input
@@ -144,7 +144,7 @@ export function Switch({
   )
 }
 
-export function Segmented<T extends string>({
+export const Segmented = <T extends string>({
   value,
   options,
   onChange
@@ -152,7 +152,7 @@ export function Segmented<T extends string>({
   value: T
   options: { value: T; label: string }[]
   onChange: (value: T) => void
-}): ReactNode {
+}): ReactNode => {
   return (
     <div className="segmented">
       {options.map((option) => (
@@ -169,7 +169,7 @@ export function Segmented<T extends string>({
   )
 }
 
-export function Diff({ text }: { text: string }): ReactNode {
+export const Diff = ({ text }: { text: string }): ReactNode => {
   return (
     <pre className="diff">
       {text.split('\n').map((line, index) => (

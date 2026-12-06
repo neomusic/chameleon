@@ -8,7 +8,7 @@ export interface SpliceResult {
 
 // OpenSSH applies the first value it finds, so a new region goes before the
 // first `Host *` block if one exists, not appended at the end.
-export function spliceManagedRegion(original: string, block: string): SpliceResult {
+export const spliceManagedRegion = (original: string, block: string): SpliceResult => {
   const body = block.trimEnd()
   const region = `${MARKER_BEGIN}\n${body}\n${MARKER_END}`
 
@@ -47,7 +47,7 @@ export interface RegionSplit {
 
 // Absorption must only look at the parts of the file the user owns; running
 // it across the managed region too drifted blank lines on every second apply.
-export function splitAroundRegion(original: string): RegionSplit {
+export const splitAroundRegion = (original: string): RegionSplit => {
   const begin = original.indexOf(MARKER_BEGIN)
   const end = original.indexOf(MARKER_END)
   if (begin === -1 || end === -1 || end < begin) {
@@ -60,7 +60,7 @@ export function splitAroundRegion(original: string): RegionSplit {
   }
 }
 
-export function assembleAroundRegion(head: string, block: string, tail: string): string {
+export const assembleAroundRegion = (head: string, block: string, tail: string): string => {
   const region = `${MARKER_BEGIN}\n${block.trimEnd()}\n${MARKER_END}`
   const top = head.trimEnd()
   const bottom = tail.replace(/^\s*\n/, '').trimEnd()
@@ -69,7 +69,7 @@ export function assembleAroundRegion(head: string, block: string, tail: string):
   return `${parts.join('\n\n')}\n`
 }
 
-function findCatchAllHost(content: string): number {
+const findCatchAllHost = (content: string): number => {
   const lines = content.split('\n')
   let offset = 0
   for (const line of lines) {

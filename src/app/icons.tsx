@@ -73,11 +73,11 @@ export type IconName = keyof typeof SETS
 
 const INNER = /<svg[^>]*>([\s\S]*)<\/svg>/
 
-function inner(svg: string): string {
+const inner = (svg: string): string => {
   return INNER.exec(svg)?.[1] ?? ''
 }
 
-export function Icon({
+export const Icon = ({
   name,
   size = 18,
   className
@@ -85,7 +85,7 @@ export function Icon({
   name: IconName
   size?: number
   className?: string
-}): ReactNode {
+}): ReactNode => {
   const [basic, filled] = SETS[name]
   return (
     <svg

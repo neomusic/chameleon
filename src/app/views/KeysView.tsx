@@ -17,7 +17,7 @@ interface PendingDelete {
 
 const UNDO_WINDOW_MS = 8000
 
-export function KeysView(): ReactNode {
+export const KeysView = (): ReactNode => {
   const { manifest, agent, disk, onePassword, setManifest, refreshKeys, announce } = useAppState()
 
   const [error, setError] = useState<string>()
@@ -178,7 +178,7 @@ export function KeysView(): ReactNode {
   )
 }
 
-function Administrative({
+const Administrative = ({
   title,
   icon,
   sub,
@@ -190,7 +190,7 @@ function Administrative({
   sub?: string
   action?: ReactNode
   children: ReactNode
-}): ReactNode {
+}): ReactNode => {
   return (
     <section className="card">
       <details className="admin">
@@ -211,13 +211,13 @@ function Administrative({
   )
 }
 
-function OnePassword({
+const OnePassword = ({
   state,
   onCreated
 }: {
   state: OnePasswordState | undefined
   onCreated: () => void
-}): ReactNode {
+}): ReactNode => {
   const [vaults, setVaults] = useState<string[]>()
   const [busy, setBusy] = useState<string>()
   const [error, setError] = useState<string>()
@@ -342,7 +342,7 @@ function OnePassword({
   )
 }
 
-function AgentVaults(): ReactNode {
+const AgentVaults = (): ReactNode => {
   const [content, setContent] = useState<string>()
   const [pending, setPending] = useState<{ next: string; label: string }>()
   const [error, setError] = useState<string>()
@@ -433,7 +433,7 @@ function AgentVaults(): ReactNode {
   )
 }
 
-function DiskKeys({ disk }: { disk: DiskKey[] }): ReactNode {
+const DiskKeys = ({ disk }: { disk: DiskKey[] }): ReactNode => {
   const privates = disk.filter((key) => key.isPrivate)
   if (privates.length === 0) return null
 
@@ -465,7 +465,7 @@ function DiskKeys({ disk }: { disk: DiskKey[] }): ReactNode {
   )
 }
 
-function slug(value: string): string {
+const slug = (value: string): string => {
   return (
     value
       .toLowerCase()

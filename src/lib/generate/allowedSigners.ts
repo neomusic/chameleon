@@ -2,7 +2,7 @@ import { findKey, type Manifest } from '@shared/manifest'
 import { readPublicKey } from '../publicKey'
 
 // namespaces="git" keeps a trusted key from being replayed outside git.
-export async function renderAllowedSigners(manifest: Manifest): Promise<string> {
+export const renderAllowedSigners = async (manifest: Manifest): Promise<string> => {
   const lines = [
     '# Generated from ~/.config/chameleon/identities.json.',
     '# Keys accepted when verifying commit signatures.'

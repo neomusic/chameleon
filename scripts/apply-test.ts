@@ -28,12 +28,12 @@ const { nodeIo } = await import('../src/lib/ioNode')
 
 let failures = 0
 
-function check(label: string, condition: boolean, detail = ''): void {
+const check = (label: string, condition: boolean, detail = ''): void => {
   if (!condition) failures += 1
   console.log(`  ${condition ? 'ok  ' : 'FAIL'}  ${label}${detail ? ` — ${detail}` : ''}`)
 }
 
-async function seed(): Promise<void> {
+const seed = async (): Promise<void> => {
   await mkdir(join(sandbox, '.ssh'), { recursive: true })
   await mkdir(join(sandbox, '.config/git'), { recursive: true })
 
@@ -53,7 +53,7 @@ async function seed(): Promise<void> {
   }
 }
 
-function sshResolve(configPath: string, host: string): string {
+const sshResolve = (configPath: string, host: string): string => {
   try {
     return execFileSync('ssh', ['-F', configPath, '-G', host], { encoding: 'utf8' })
       .split('\n')
@@ -65,7 +65,7 @@ function sshResolve(configPath: string, host: string): string {
   }
 }
 
-async function main(): Promise<void> {
+const main = async (): Promise<void> => {
   console.log(`sandbox home: ${sandbox}\n`)
   await seed()
   await initIo(nodeIo)

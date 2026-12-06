@@ -6,7 +6,7 @@ import { useAppState } from '../AppState'
 import { Icon } from '../icons'
 import { Card, Empty, Formatted, Notice, Rows, short, Switch, Toolbar } from '../ui'
 
-export function ReposView(): ReactNode {
+export const ReposView = (): ReactNode => {
   const intl = useIntl()
   const { scan, scanError: error, runScan: onRescan, busy: appBusy } = useAppState()
   const busy = appBusy['scan'] ?? false

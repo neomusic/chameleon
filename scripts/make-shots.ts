@@ -13,7 +13,7 @@ const css = readFileSync('src/app/styles.css', 'utf8')
 const iconDir = 'node_modules/@boxicons/core/svg'
 const inner = (svg: string): string => /<svg[^>]*>([\s\S]*)<\/svg>/.exec(svg)?.[1] ?? ''
 
-function icon(name: string, size = 18, accent = false): string {
+const icon = (name: string, size = 18, accent = false): string => {
   const basic = inner(readFileSync(join(iconDir, 'basic', `${name}.svg`), 'utf8'))
   const filled = inner(readFileSync(join(iconDir, 'filled', `${name}.svg`), 'utf8'))
   return `<svg class="icon${accent ? ' accent' : ''}" width="${size}" height="${size}" viewBox="0 0 24 24"><g class="icon-back">${filled}</g><g class="icon-front">${basic}</g></svg>`

@@ -6,7 +6,7 @@ import type { Msg } from '@shared/message'
 import { Icon } from '../icons'
 import { Field, Formatted, Notice, Switch } from '../ui'
 
-export function FolderEditor({
+export const FolderEditor = ({
   draft,
   manifest,
   errors,
@@ -20,7 +20,7 @@ export function FolderEditor({
   onChange: (profile: Profile) => void
   onSave: () => void
   onCancel: () => void
-}): ReactNode {
+}): ReactNode => {
   const intl = useIntl()
   const [advanced, setAdvanced] = useState(false)
   const set = <K extends keyof Profile>(key: K, value: Profile[K]): void =>
@@ -172,13 +172,13 @@ export function FolderEditor({
   )
 }
 
-function FolderList({
+const FolderList = ({
   folders,
   onChange
 }: {
   folders: string[]
   onChange: (folders: string[]) => void
-}): ReactNode {
+}): ReactNode => {
   const intl = useIntl()
   const [added, setAdded] = useState('')
 

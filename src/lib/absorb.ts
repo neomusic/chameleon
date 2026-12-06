@@ -6,7 +6,7 @@ export interface AbsorbResult {
   absorbed: string[]
 }
 
-export function absorbSshBlocks(content: string, owned: Set<string>): AbsorbResult {
+export const absorbSshBlocks = (content: string, owned: Set<string>): AbsorbResult => {
   const lines = content.split('\n')
   const kept: string[] = []
   const absorbed: string[] = []
@@ -41,7 +41,7 @@ export function absorbSshBlocks(content: string, owned: Set<string>): AbsorbResu
   return { content: collapseBlankRuns(kept).join('\n'), absorbed }
 }
 
-export function absorbIncludeIfSections(content: string): AbsorbResult {
+export const absorbIncludeIfSections = (content: string): AbsorbResult => {
   const lines = content.split('\n')
   const kept: string[] = []
   const absorbed: string[] = []
@@ -86,11 +86,11 @@ interface ConsumedBody {
 // A human-written line is never deleted: a trailing comment run documents
 // what follows it, not the block being absorbed, so it's kept rather than
 // dropped — when in doubt the file keeps a stale comment, not a lost one.
-function consumeBody(
+const consumeBody = (
   lines: string[],
   start: number,
   isBoundary: (line: string) => boolean
-): ConsumedBody {
+): ConsumedBody => {
   const body: string[] = []
   let index = start
 
@@ -115,12 +115,12 @@ function consumeBody(
   return { end: index, body: body.slice(0, cut), trailing }
 }
 
-function stripComment(line: string): string {
+const stripComment = (line: string): string => {
   const index = line.indexOf('#')
   return index === -1 ? line : line.slice(0, index)
 }
 
-function collapseBlankRuns(lines: string[]): string[] {
+const collapseBlankRuns = (lines: string[]): string[] => {
   const out: string[] = []
   for (const line of lines) {
     if (line.trim() === '' && out.length > 0 && (out[out.length - 1] ?? '').trim() === '') continue

@@ -4,7 +4,7 @@ export interface GitConfigEntry {
   value: string
 }
 
-export function parseGitConfig(content: string): GitConfigEntry[] {
+export const parseGitConfig = (content: string): GitConfigEntry[] => {
   const entries: GitConfigEntry[] = []
   let section = ''
 
@@ -28,7 +28,7 @@ export function parseGitConfig(content: string): GitConfigEntry[] {
   return entries
 }
 
-function parseSectionHeader(header: string): string {
+const parseSectionHeader = (header: string): string => {
   const quoted = /^(\S+)\s+"(.*)"$/.exec(header.trim())
   if (quoted?.[1] !== undefined && quoted[2] !== undefined) {
     return `${quoted[1]}.${quoted[2]}`
@@ -41,7 +41,7 @@ export interface SshHostBlock {
   options: Record<string, string>
 }
 
-export function parseSshConfig(content: string): SshHostBlock[] {
+export const parseSshConfig = (content: string): SshHostBlock[] => {
   const blocks: SshHostBlock[] = []
   let current: SshHostBlock | undefined
 
@@ -68,11 +68,11 @@ export function parseSshConfig(content: string): SshHostBlock[] {
   return blocks
 }
 
-function stripComment(line: string): string {
+const stripComment = (line: string): string => {
   const index = line.indexOf('#')
   return index === -1 ? line : line.slice(0, index)
 }
 
-function unquote(value: string): string {
+const unquote = (value: string): string => {
   return value.replace(/^"(.*)"$/, '$1')
 }

@@ -13,7 +13,7 @@ export interface ImportResult {
   notes: Msg[]
 }
 
-export async function importFromSystem(): Promise<ImportResult> {
+export const importFromSystem = async (): Promise<ImportResult> => {
   const notes: Msg[] = []
   const sshBlocks = parseSshConfig(await read(paths.sshConfig))
   const agentKeys = await listAgentKeys()
@@ -90,7 +90,7 @@ interface IncludeRule {
   path: string
 }
 
-function readIncludeRules(gitconfig: string): IncludeRule[] {
+const readIncludeRules = (gitconfig: string): IncludeRule[] => {
   return parseGitConfig(gitconfig)
     .filter((entry) => entry.section.startsWith('includeIf.') && entry.key === 'path')
     .map((entry) => ({
@@ -99,11 +99,11 @@ function readIncludeRules(gitconfig: string): IncludeRule[] {
     }))
 }
 
-function findHostBlock(
+const findHostBlock = (
   blocks: SshHostBlock[],
   alias: string | undefined,
   signingKey: string | undefined
-): SshHostBlock | undefined {
+): SshHostBlock | undefined => {
   const byAlias = alias ? blocks.find((block) => block.patterns.includes(alias)) : undefined
   if (byAlias) return byAlias
   if (!signingKey) return undefined
@@ -116,16 +116,16 @@ function findHostBlock(
   })
 }
 
-function hostFromInsteadOf(entries: GitConfigEntry[]): string | undefined {
+const hostFromInsteadOf = (entries: GitConfigEntry[]): string | undefined => {
   const value = entries.find((entry) => entry.key === 'insteadof')?.value
   return value ? /^(?:git@|ssh:\/\/git@)([^:/]+)/.exec(value)?.[1] : undefined
 }
 
-async function importKey(
+const importKey = async (
   block: SshHostBlock | undefined,
   agentKeys: AgentKey[],
   keys: ImportedKey[]
-): Promise<ImportedKey | undefined> {
+): Promise<ImportedKey | undefined> => {
   const file = block?.options['identityfile']
   if (!file || file === 'none') return undefined
 
@@ -156,7 +156,7 @@ async function importKey(
   return key
 }
 
-function findLockedHosts(blocks: SshHostBlock[], aliases: Set<string>): string[] {
+const findLockedHosts = (blocks: SshHostBlock[], aliases: Set<string>): string[] => {
   const locked = new Set<string>()
   for (const block of blocks) {
     if (block.options['identityfile'] !== 'none') continue
@@ -167,7 +167,7 @@ function findLockedHosts(blocks: SshHostBlock[], aliases: Set<string>): string[]
   return [...locked]
 }
 
-async function read(path: string): Promise<string> {
+const read = async (path: string): Promise<string> => {
   try {
     return await io().readText(path)
   } catch {

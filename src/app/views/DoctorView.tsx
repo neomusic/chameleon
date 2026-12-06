@@ -21,7 +21,7 @@ const GROUPS: { status: CheckStatus; titleId: MessageId; subId: MessageId }[] = 
   }
 ]
 
-export function DoctorView(): ReactNode {
+export const DoctorView = (): ReactNode => {
   const intl = useIntl()
   const { checks, runDoctor: onRun, checksBusy: busy } = useAppState()
   return (

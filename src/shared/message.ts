@@ -6,7 +6,7 @@ export interface Msg {
   values?: Record<string, string | number | Msg>
 }
 
-export function formatMsg(intl: IntlShape, msg: Msg): string {
+export const formatMsg = (intl: IntlShape, msg: Msg): string => {
   const values: Record<string, string | number> = {}
   for (const [key, value] of Object.entries(msg.values ?? {})) {
     values[key] = typeof value === 'object' ? formatMsg(intl, value) : value
@@ -24,7 +24,7 @@ export class LocalizedError extends Error {
   }
 }
 
-export function messageOf(error: unknown): Msg {
+export const messageOf = (error: unknown): Msg => {
   if (error instanceof LocalizedError) return error.msg
   return {
     id: 'error.raw',

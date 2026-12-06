@@ -51,24 +51,24 @@ export const paths = {
   }
 }
 
-export function identFile(identityId: string): string {
+export const identFile = (identityId: string): string => {
   return joinPath(paths.identDir, `ident-${identityId}.gitconfig`)
 }
 
-export function expandHome(input: string): string {
+export const expandHome = (input: string): string => {
   if (input === '~') return homeDir()
   if (input.startsWith('~/')) return joinPath(homeDir(), input.slice(2))
   return input
 }
 
-export function contractHome(input: string): string {
+export const contractHome = (input: string): string => {
   const home = homeDir()
   const absolute = normalizePath(expandHome(input))
   if (absolute === home) return '~'
   return absolute.startsWith(`${home}/`) ? `~${absolute.slice(home.length)}` : absolute
 }
 
-export function assertInsideHome(input: string, what: string): string {
+export const assertInsideHome = (input: string, what: string): string => {
   const home = homeDir()
   const absolute = normalizePath(expandHome(input))
   if (!absolute.startsWith('/')) {

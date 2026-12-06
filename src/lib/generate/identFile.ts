@@ -3,7 +3,7 @@ import { contractHome, paths } from '../paths'
 
 // The signer is derived, not asked: op-ssh-sign only signs with keys held in
 // 1Password, so a key on disk falls back to ssh-keygen.
-export function renderIdentFile(manifest: Manifest, profile: Profile): string {
+export const renderIdentFile = (manifest: Manifest, profile: Profile): string => {
   const key = findKey(manifest, profile.key)
   const signingKey =
     key?.source === '1password' ? key.publicKeyFile : (key?.privateKeyFile ?? key?.publicKeyFile)

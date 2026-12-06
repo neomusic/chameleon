@@ -66,13 +66,13 @@ interface AppStateValue {
 
 const AppStateContext = createContext<AppStateValue | null>(null)
 
-export function useAppState(): AppStateValue {
+export const useAppState = (): AppStateValue => {
   const value = useContext(AppStateContext)
   if (!value) throw new Error('useAppState() called outside AppStateProvider')
   return value
 }
 
-export function AppStateProvider({ children }: { children: ReactNode }): ReactNode {
+export const AppStateProvider = ({ children }: { children: ReactNode }): ReactNode => {
   const [note, setNote] = useState<Msg>()
   const announce = useCallback((msg: Msg) => {
     setNote(msg)

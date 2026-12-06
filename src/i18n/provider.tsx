@@ -17,13 +17,13 @@ interface LocaleContextValue {
 
 const LocaleContext = createContext<LocaleContextValue | null>(null)
 
-export function useLocale(): LocaleContextValue {
+export const useLocale = (): LocaleContextValue => {
   const value = useContext(LocaleContext)
   if (!value) throw new Error('useLocale() called outside I18nProvider')
   return value
 }
 
-export function I18nProvider({ children }: { children: ReactNode }): ReactNode {
+export const I18nProvider = ({ children }: { children: ReactNode }): ReactNode => {
   const [locale, setLocaleState] = useState(resolveLocale)
 
   const setLocale = useCallback((code: string) => {

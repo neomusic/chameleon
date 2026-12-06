@@ -1,4 +1,4 @@
-export function joinPath(...parts: string[]): string {
+export const joinPath = (...parts: string[]): string => {
   return normalizePath(
     parts
       .filter((part) => part !== '')
@@ -6,7 +6,7 @@ export function joinPath(...parts: string[]): string {
   )
 }
 
-export function normalizePath(input: string): string {
+export const normalizePath = (input: string): string => {
   const absolute = input.startsWith('/')
   const stack: string[] = []
 
@@ -25,18 +25,18 @@ export function normalizePath(input: string): string {
   return joined || '.'
 }
 
-export function basename(path: string): string {
+export const basename = (path: string): string => {
   const trimmed = path.replace(/\/+$/, '')
   return trimmed.slice(trimmed.lastIndexOf('/') + 1)
 }
 
-export function extname(path: string): string {
+export const extname = (path: string): string => {
   const name = basename(path)
   const dot = name.lastIndexOf('.')
   return dot <= 0 ? '' : name.slice(dot)
 }
 
-export function dirname(path: string): string {
+export const dirname = (path: string): string => {
   const trimmed = path.replace(/\/+$/, '')
   const index = trimmed.lastIndexOf('/')
   if (index === -1) return '.'

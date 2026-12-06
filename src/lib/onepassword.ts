@@ -7,7 +7,7 @@ import { fingerprintOf, readPublicKeyBlob } from './publicKey'
 
 const APPROVAL_TIMEOUT_MS = 120_000
 
-export async function listAgentKeys(): Promise<AgentKey[]> {
+export const listAgentKeys = async (): Promise<AgentKey[]> => {
   const result = await io().run('ssh-add', ['-L'], {
     timeoutMs: 5_000,
     env: { SSH_AUTH_SOCK: expandHome(paths.onePasswordAgentSock) }
@@ -28,7 +28,7 @@ export async function listAgentKeys(): Promise<AgentKey[]> {
   return keys
 }
 
-export async function onePasswordState(): Promise<OnePasswordState> {
+export const onePasswordState = async (): Promise<OnePasswordState> => {
   const accounts = await io().run('op', ['account', 'list', '--format=json'], { timeoutMs: 6_000 })
 
   if (accounts.code === null && /ENOENT|not found|No such file/i.test(accounts.stderr)) {
@@ -55,7 +55,7 @@ export async function onePasswordState(): Promise<OnePasswordState> {
   return { available: true, account: first.email ?? first.url ?? 'connected' }
 }
 
-export async function listVaults(): Promise<string[]> {
+export const listVaults = async (): Promise<string[]> => {
   const result = await privileged(['vault', 'list', '--format=json'])
   return (parseJson<{ name: string }[]>(result) ?? []).map((vault) => vault.name)
 }
@@ -67,11 +67,11 @@ export interface CreatedKey {
   fingerprint: string
 }
 
-export async function createSshKey(options: {
+export const createSshKey = async (options: {
   title: string
   vault: string
   type: 'Ed25519' | 'RSA4096'
-}): Promise<CreatedKey> {
+}): Promise<CreatedKey> => {
   const stdout = await privileged([
     'item',
     'create',
@@ -109,17 +109,17 @@ export async function createSshKey(options: {
   }
 }
 
-export async function writePublicKey(
+export const writePublicKey = async (
   fileName: string,
   publicKey: string,
   comment: string
-): Promise<string> {
+): Promise<string> => {
   const path = joinPath(paths.sshDir, fileName)
   await io().writeText(path, `${publicKey} ${comment}\n`, 0o644)
   return contractHome(path)
 }
 
-export async function listDiskKeys(): Promise<DiskKey[]> {
+export const listDiskKeys = async (): Promise<DiskKey[]> => {
   let names: string[]
   try {
     names = (await io().readDir(paths.sshDir))
@@ -153,7 +153,7 @@ export async function listDiskKeys(): Promise<DiskKey[]> {
   return found
 }
 
-async function privileged(args: string[]): Promise<string> {
+const privileged = async (args: string[]): Promise<string> => {
   const result = await io().run('op', args, { timeoutMs: APPROVAL_TIMEOUT_MS })
   if (result.timedOut) {
     throw new LocalizedError(
@@ -173,7 +173,7 @@ async function privileged(args: string[]): Promise<string> {
   return result.stdout
 }
 
-function parseJson<T>(raw: string): T | undefined {
+const parseJson = <T>(raw: string): T | undefined => {
   try {
     return JSON.parse(raw) as T
   } catch {
@@ -181,7 +181,7 @@ function parseJson<T>(raw: string): T | undefined {
   }
 }
 
-async function readHead(path: string): Promise<string> {
+const readHead = async (path: string): Promise<string> => {
   try {
     return (await io().readText(path)).slice(0, 64)
   } catch {

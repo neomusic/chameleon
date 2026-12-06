@@ -12,7 +12,7 @@ export interface LoadedManifest {
 
 const EMPTY: Manifest = { version: 1, keys: [], profiles: [], lockedHosts: [] }
 
-export async function loadManifest(): Promise<LoadedManifest> {
+export const loadManifest = async (): Promise<LoadedManifest> => {
   let raw: string
   try {
     raw = await io().readText(paths.manifest)
@@ -35,12 +35,12 @@ export async function loadManifest(): Promise<LoadedManifest> {
   return { manifest: parsed.data, path: paths.manifest, existed: true }
 }
 
-export async function saveManifest(manifest: Manifest): Promise<void> {
+export const saveManifest = async (manifest: Manifest): Promise<void> => {
   const parsed = manifestSchema.parse(manifest)
   await io().writeText(paths.manifest, `${JSON.stringify(parsed, null, 2)}\n`, 0o600)
 }
 
-export function validateManifest(manifest: unknown): { ok: boolean; errors: Msg[] } {
+export const validateManifest = (manifest: unknown): { ok: boolean; errors: Msg[] } => {
   const parsed = manifestSchema.safeParse(manifest)
   return parsed.success
     ? { ok: true, errors: [] }

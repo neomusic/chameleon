@@ -82,7 +82,7 @@ interface CustomIssueParams {
   values?: Record<string, string | number | Msg>
 }
 
-function hasMsgId(params: unknown): params is CustomIssueParams {
+const hasMsgId = (params: unknown): params is CustomIssueParams => {
   return (
     typeof params === 'object' &&
     params !== null &&
@@ -90,7 +90,7 @@ function hasMsgId(params: unknown): params is CustomIssueParams {
   )
 }
 
-export function msgFromIssue(issue: z.ZodIssue): Msg {
+export const msgFromIssue = (issue: z.ZodIssue): Msg => {
   if (issue.code === 'custom' && hasMsgId(issue.params)) {
     return issue.params.values ? { id: issue.params.id, values: issue.params.values } : { id: issue.params.id }
   }
@@ -108,19 +108,19 @@ export interface FolderRule {
   profileIndex: number
 }
 
-export function folderRules(manifest: Manifest): FolderRule[] {
+export const folderRules = (manifest: Manifest): FolderRule[] => {
   return manifest.profiles.flatMap((profile, profileIndex) =>
     profile.folders.map((folder) => ({ folder, profile, profileIndex }))
   )
 }
 
-export function defaultProfile(manifest: Manifest): Profile | undefined {
+export const defaultProfile = (manifest: Manifest): Profile | undefined => {
   return manifest.profiles.find((profile) =>
     profile.folders.some((folder) => normalizeFolder(folder) === normalizeFolder(HOME_FOLDER))
   )
 }
 
-function resolveChain(manifest: Manifest, folder: string): Profile[] {
+const resolveChain = (manifest: Manifest, folder: string): Profile[] => {
   const target = normalizeFolder(folder)
   return manifest.profiles.filter((profile) =>
     profile.folders.some((candidate) => {
@@ -130,14 +130,14 @@ function resolveChain(manifest: Manifest, folder: string): Profile[] {
   )
 }
 
-export function resolveProfile(manifest: Manifest, folder: string): Profile | undefined {
+export const resolveProfile = (manifest: Manifest, folder: string): Profile | undefined => {
   return resolveChain(manifest, folder).at(-1)
 }
 
-export function findKey(manifest: Manifest, label: string | null): ImportedKey | undefined {
+export const findKey = (manifest: Manifest, label: string | null): ImportedKey | undefined => {
   return label === null ? undefined : manifest.keys.find((key) => key.label === label)
 }
 
-export function normalizeFolder(folder: string): string {
+export const normalizeFolder = (folder: string): string => {
   return folder.replace(/\/{2,}/g, '/').replace(/\/+$/, '') || '/'
 }

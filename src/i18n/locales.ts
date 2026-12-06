@@ -13,15 +13,15 @@ const REGISTERED: LocaleDef[] = [{ code: 'en', nativeName: 'English', messages: 
 
 export const LOCALES: readonly LocaleDef[] = REGISTERED
 
-function findLocale(code: string): LocaleDef | undefined {
+const findLocale = (code: string): LocaleDef | undefined => {
   return LOCALES.find((locale) => locale.code === code)
 }
 
-export function messagesFor(code: string): Record<MessageId, string> {
+export const messagesFor = (code: string): Record<MessageId, string> => {
   return findLocale(code)?.messages ?? en
 }
 
-export function resolveLocale(): string {
+export const resolveLocale = (): string => {
   try {
     const stored = localStorage.getItem(STORAGE_KEY)
     if (stored && findLocale(stored)) return stored

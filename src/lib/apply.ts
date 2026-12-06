@@ -25,7 +25,7 @@ import { basename, joinPath } from './pathutil'
 
 const INDEX_FILE = 'index.json'
 
-export async function planFiles(input: Manifest): Promise<GeneratePlan> {
+export const planFiles = async (input: Manifest): Promise<GeneratePlan> => {
   const blockers: Msg[] = []
 
   const parsed = manifestSchema.safeParse(input)
@@ -96,10 +96,10 @@ export async function planFiles(input: Manifest): Promise<GeneratePlan> {
   return { files, blockers, orphans: await findOrphans(manifest) }
 }
 
-export async function applyPlan(
+export const applyPlan = async (
   plan: GeneratePlan,
   options: { removeOrphans?: boolean } = {}
-): Promise<ApplyOutcome> {
+): Promise<ApplyOutcome> => {
   if (plan.blockers.length > 0) {
     const intl = getIntl()
     const blockers = plan.blockers.map((blocker) => formatMsg(intl, blocker)).join('\n  ')
@@ -156,7 +156,7 @@ export async function applyPlan(
   return { written, removed, backupId: id, backupDir }
 }
 
-export async function listBackups(): Promise<BackupIndex[]> {
+export const listBackups = async (): Promise<BackupIndex[]> => {
   let dirs: string[]
   try {
     dirs = (await io().readDir(paths.backupsDir))
@@ -176,7 +176,7 @@ export async function listBackups(): Promise<BackupIndex[]> {
   return found.sort((a, b) => b.id.localeCompare(a.id))
 }
 
-export async function restoreBackup(id: string): Promise<{ restored: string[]; deleted: string[] }> {
+export const restoreBackup = async (id: string): Promise<{ restored: string[]; deleted: string[] }> => {
   const raw = await io().readText(joinPath(paths.backupsDir, id, INDEX_FILE))
   const index = JSON.parse(raw) as BackupIndex
 
@@ -199,11 +199,11 @@ export async function restoreBackup(id: string): Promise<{ restored: string[]; d
   return { restored, deleted }
 }
 
-function flatten(path: string): string {
+const flatten = (path: string): string => {
   return contractHome(path).replace(/^~\//, '').replace(/\//g, '_')
 }
 
-function timestamp(): string {
+const timestamp = (): string => {
   const now = new Date()
   const pad = (value: number): string => String(value).padStart(2, '0')
   return (
@@ -212,11 +212,11 @@ function timestamp(): string {
   )
 }
 
-async function planConfined(
+const planConfined = async (
   path: string,
   block: string,
   absorb: (content: string) => AbsorbResult
-): Promise<FilePlan> {
+): Promise<FilePlan> => {
   const before = await readOrEmpty(path)
   const split = splitAroundRegion(before)
 
@@ -232,22 +232,22 @@ async function planConfined(
   return makePlan(path, before, content, true, [...head.absorbed, ...tail.absorbed])
 }
 
-function ensureTrailingNewline(content: string): string {
+const ensureTrailingNewline = (content: string): string => {
   return content.endsWith('\n') ? content : `${content}\n`
 }
 
-async function planWholeFile(path: string, content: string): Promise<FilePlan> {
+const planWholeFile = async (path: string, content: string): Promise<FilePlan> => {
   const before = await readOrEmpty(path)
   return makePlan(path, before, content, false, [])
 }
 
-function makePlan(
+const makePlan = (
   path: string,
   before: string,
   after: string,
   confined: boolean,
   absorbed: string[]
-): FilePlan {
+): FilePlan => {
   const label = contractHome(path)
   return {
     path,
@@ -263,7 +263,7 @@ function makePlan(
   }
 }
 
-async function readOrEmpty(path: string): Promise<string> {
+const readOrEmpty = async (path: string): Promise<string> => {
   try {
     return await io().readText(path)
   } catch {
@@ -271,7 +271,7 @@ async function readOrEmpty(path: string): Promise<string> {
   }
 }
 
-async function findOrphans(manifest: Manifest): Promise<string[]> {
+const findOrphans = async (manifest: Manifest): Promise<string[]> => {
   const known = new Set(manifest.profiles.map((profile) => basename(identFile(profile.id))))
   try {
     const entries = (await io().readDir(paths.identDir)).map((entry) => entry.name)
