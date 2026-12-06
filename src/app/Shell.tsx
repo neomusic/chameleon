@@ -4,6 +4,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router'
 import { formatMsg } from '@shared/message'
 import { useAppState } from './AppState'
 import { Dock, type DockEntry } from './Dock'
+import { LocalePicker } from './LocalePicker'
 import { NAV } from './nav'
 import { Formatted, Notice, ToolbarSlot } from './ui'
 
@@ -77,6 +78,7 @@ export const Shell = (): ReactNode => {
 
       <header className={lifted ? 'titlebar lifted' : 'titlebar'} data-tauri-drag-region>
         <h1 className="titlebar-title">{titleId ? intl.formatMessage({ id: titleId }) : null}</h1>
+        <LocalePicker />
         <div className="toolbar" ref={setSlot} />
       </header>
 

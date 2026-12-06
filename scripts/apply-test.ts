@@ -13,6 +13,10 @@ const { planFiles, applyPlan, listBackups, restoreBackup } = await import('../sr
 const { importFromSystem } = await import('../src/lib/import')
 const { initIo } = await import('../src/lib/io')
 const { nodeIo } = await import('../src/lib/ioNode')
+const { formatMsg } = await import('../src/shared/message')
+const { getIntl } = await import('../src/i18n/intl')
+
+const intl = getIntl()
 
 let failures = 0
 
@@ -67,7 +71,11 @@ const main = async (): Promise<void> => {
   const { manifest } = await importFromSystem()
   const plan = await planFiles(manifest)
   check('manifest has rules', manifest.profiles.length > 0, `${manifest.profiles.length}`)
-  check('plan has no blockers', plan.blockers.length === 0, plan.blockers.join('; '))
+  check(
+    'plan has no blockers',
+    plan.blockers.length === 0,
+    plan.blockers.map((blocker) => formatMsg(intl, blocker)).join('; ')
+  )
   check('plan has changes', plan.files.some((file) => file.changed))
 
   console.log('\napply')

@@ -234,7 +234,113 @@ const en = {
   'repos.stranded.description':
     'Give that account its own folder rule, or point the remote at an existing alias. Leaving it is a choice too: it fails loudly instead of using a key that happens to work.',
   'repos.withoutRule.title': 'No rule',
-  'repos.withoutRule.sub': 'git refuses to commit here'
+  'repos.withoutRule.sub': 'git refuses to commit here',
+
+  'changes.action.apply': 'Apply',
+  'changes.action.writing': 'Writing…',
+
+  'changes.summary':
+    '{count, plural, one {# file} other {# files}} will change{parts, select, both { — {confinedCount} confined to the region between markers, {wholeCount} replaced outright} confinedOnly { — {confinedCount} confined to the region between markers} wholeOnly { — {wholeCount} replaced outright} other {}}. {orphans, plural, =0 {Nothing is being removed.} one {# leftover identity file can also be removed, below.} other {# leftover identity files can also be removed, below.}}',
+
+  'changes.blocked.title': 'Blocked — nothing can be written.',
+
+  'changes.outcome.wrote':
+    'Wrote {written, plural, one {# file} other {# files}}{removed, plural, =0 {} other {, removed #}}. Backup <mono>{backupId}</mono>.',
+
+  'changes.files.title': 'Files',
+  'changes.files.sub': '{changed} of {total}',
+  'changes.files.expandAll': 'Expand all',
+  'changes.files.collapseAll': 'Collapse all',
+  'changes.empty.comparing': "Comparing your settings against what's on disk…",
+  'changes.empty.matches': 'Everything on disk already matches your settings.',
+
+  'changes.file.absorbsChip': 'absorbs {count}',
+  'changes.file.confinedChip': 'between markers',
+  'changes.file.wholeChip': 'whole file',
+  'changes.file.absorbedNote':
+    'Hand-written blocks pulled into the managed region: <mono>{list}</mono>. Your comments stay where they are.',
+
+  'changes.orphans.title': 'Leftover identity files',
+  'changes.orphans.description':
+    'No rule points at these any more. Harmless, since nothing includes them, but a stale one re-referenced by hand would quietly bring a rule back.',
+  'changes.orphans.switch': 'delete them when applying',
+
+  'changes.backups.title': 'Backups',
+  'changes.backups.sub': 'newest first',
+  'changes.backups.row.fileCount': '{count, plural, one {# file} other {# files}}',
+  'changes.backups.restore': 'Restore',
+  'changes.backups.confirm.description':
+    "Rewrites these files with what this backup captured, in place of what's there now:",
+  'changes.backups.confirm.entry.deletedAgain': ' (did not exist — will be deleted again)',
+  'changes.backups.confirm.restoreButton':
+    'Restore — overwrite {count, plural, one {# file} other {# files}}',
+  'changes.backups.confirm.cancel': 'Cancel',
+
+  'changes.restore.confirmAnnounce':
+    'Confirm restoring the backup from {when}. This rewrites {count, plural, one {# file} other {# files}}. Restore to continue, or Cancel.',
+
+  'keys.removed.announce': 'Removed {label}. Undo is available for a few seconds.',
+  'keys.restored.announce': 'Restored {label}.',
+  'keys.pendingDelete.notice': 'Removed <mono>{label}</mono>.',
+  'keys.pendingDelete.undo': 'Undo',
+
+  'keys.imported.title': 'Imported',
+  'keys.imported.sub': '{count} in use here',
+  'keys.imported.empty': 'Nothing imported yet — pick one below.',
+  'keys.row.source.onePassword': '1Password',
+  'keys.row.source.onDisk': 'on disk',
+  'keys.row.unused': 'unused',
+  'keys.row.remove.usedBy': 'used by {users}',
+  'keys.row.remove.title': 'remove',
+
+  'keys.available.title': 'Available in your agent',
+  'keys.available.sub': '{count} not imported',
+  'keys.available.empty': 'Everything the agent offers is already imported.',
+  'keys.action.refresh': 'Refresh',
+  'keys.action.import': 'Import',
+
+  'keys.onePassword.unavailable.title': '1Password CLI unavailable',
+  'keys.onePassword.unavailable.description':
+    'Importing keys still works: that reads the SSH agent and needs no sign-in.',
+  'keys.onePassword.cardTitle': 'Create a key in 1Password',
+  'keys.onePassword.loadVaults': 'Load vaults',
+  'keys.onePassword.waiting': 'Waiting…',
+  'keys.onePassword.description':
+    'The private half is generated inside 1Password and never touches this disk; only the public half is written to ~/.ssh. The first action raises a Touch ID prompt and then waits for you.',
+  'keys.onePassword.titleField.label': 'Title',
+  'keys.onePassword.titleField.placeholder': 'GitHub signing key',
+  'keys.onePassword.vaultField.label': 'Vault',
+  'keys.onePassword.vaultField.placeholder': 'Vault name',
+  'keys.onePassword.vaultField.choose': 'choose…',
+  'keys.onePassword.keyType.label': 'Key type',
+  'keys.onePassword.keyType.ed25519': 'Ed25519',
+  'keys.onePassword.keyType.rsa4096': 'RSA 4096',
+  'keys.onePassword.createButton': 'Create key',
+  'keys.onePassword.waitingForApproval': 'Waiting for approval…',
+  'keys.onePassword.created':
+    'Created “{title}” in {vault}. Import it below, then register it on the account — GitHub keeps authentication and signing keys in separate lists.',
+  'keys.onePassword.needs.titleAndVault': 'Needs a title and a vault before it can create a key.',
+  'keys.onePassword.needs.title': 'Needs a title before it can create a key.',
+  'keys.onePassword.needs.vault': 'Needs a vault before it can create a key.',
+
+  'keys.agentVaults.title': 'Vaults the agent serves',
+  'keys.agentVaults.sub': '~/.config/1Password/ssh/agent.toml',
+  'keys.agentVaults.none':
+    'none listed — 1Password falls back to its default, usually Private only',
+  'keys.agentVaults.stopServing.title': 'stop serving this vault',
+  'keys.agentVaults.stopServing.ariaLabel': 'stop serving {name}',
+  'keys.agentVaults.addPlaceholder': 'Vault name to enable',
+  'keys.agentVaults.add': 'Add',
+  'keys.agentVaults.pending.remove': 'remove “{name}”',
+  'keys.agentVaults.pending.enable': 'enable “{name}”',
+  'keys.agentVaults.writeButton': 'Write agent.toml — {label}',
+  'keys.agentVaults.cancel': 'Cancel',
+
+  'keys.diskKeys.summary':
+    '{count, plural, one {# private key} other {# private keys}} on disk, unencrypted{tracked, plural, =0 {} other {, {tracked} of them already tracked by git}}.',
+  'keys.diskKeys.trackedChip': 'tracked by git',
+  'keys.diskKeys.description':
+    'Import them into 1Password and delete the files. Deleting a private key locally does not revoke it: if it is still registered on the server it stays a valid credential.'
 } as const
 
 export default en

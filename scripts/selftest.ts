@@ -12,6 +12,11 @@ import { validateManifest } from '../src/lib/manifest'
 import { listAgentKeys, listDiskKeys, onePasswordState } from '../src/lib/onepassword'
 import { contractHome, paths } from '../src/lib/paths'
 import { findKey, resolveProfile } from '../src/shared/manifest'
+import { formatMsg, type Msg } from '../src/shared/message'
+import { getIntl } from '../src/i18n/intl'
+
+const intl = getIntl()
+const fmt = (msg: Msg): string => formatMsg(intl, msg)
 
 const line = (label: string): void => console.log(`\n=== ${label} ===`)
 
@@ -31,12 +36,14 @@ const main = async (): Promise<void> => {
   console.log(`  lockedHosts: ${manifest.lockedHosts.join(', ') || '(none)'}`)
   if (notes.length) {
     console.log('  notes:')
-    for (const note of notes) console.log(`    - ${note}`)
+    for (const note of notes) console.log(`    - ${fmt(note)}`)
   }
 
   line('manifest validates')
   const validation = validateManifest(manifest)
-  console.log(validation.ok ? '  ok' : `  INVALID:\n    ${validation.errors.join('\n    ')}`)
+  console.log(
+    validation.ok ? '  ok' : `  INVALID:\n    ${validation.errors.map(fmt).join('\n    ')}`
+  )
 
   line('which identity wins per folder')
   for (const folder of [
@@ -60,7 +67,7 @@ const main = async (): Promise<void> => {
       }`
     )
   }
-  if (plan.blockers.length) console.log(`  blockers:\n    ${plan.blockers.join('\n    ')}`)
+  if (plan.blockers.length) console.log(`  blockers:\n    ${plan.blockers.map(fmt).join('\n    ')}`)
   if (plan.orphans.length) console.log(`  orphan ident files: ${plan.orphans.join(', ')}`)
   for (const file of plan.files) {
     if (file.absorbed.length === 0) continue
@@ -115,7 +122,7 @@ const main = async (): Promise<void> => {
   console.log(
     op.available
       ? `  available, connected as ${op.account}`
-      : `  unavailable (${op.reason}): ${op.hint}`
+      : `  unavailable (${op.reason}): ${fmt(op.hint)}`
   )
   console.log(`  vaults served by the agent: ${enabledVaults(await readAgentToml()).join(', ')}`)
 
@@ -137,9 +144,9 @@ const main = async (): Promise<void> => {
   line('doctor')
   for (const check of await runChecks(manifest)) {
     const mark = { ok: 'ok  ', warn: 'warn', fail: 'FAIL', skip: 'skip' }[check.status]
-    console.log(`  ${mark}  ${check.title}`)
-    console.log(`        ${check.detail}`)
-    if (check.fix) console.log(`        fix: ${check.fix}`)
+    console.log(`  ${mark}  ${fmt(check.title)}`)
+    console.log(`        ${fmt(check.detail)}`)
+    if (check.fix) console.log(`        fix: ${fmt(check.fix)}`)
   }
 
   line('sanity: the real files are untouched')

@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { FormattedMessage, useIntl } from 'react-intl'
 import { addVault, enabledVaults, readAgentToml, removeVault } from '@lib/agentToml'
 import { io } from '@lib/io'
 import { createSshKey, listVaults, writePublicKey } from '@lib/onepassword'
 import { paths } from '@lib/paths'
+import { messageOf, type Msg } from '@shared/message'
 import type { ImportedKey } from '@shared/manifest'
 import type { AgentKey, DiskKey, OnePasswordState } from '@shared/types'
 import { useAppState } from '../AppState'
 import { Icon, type IconName } from '../icons'
-import { Card, Empty, Field, Notice, Rows } from '../ui'
+import { Card, Empty, Field, Formatted, Notice, Rows } from '../ui'
 
 interface PendingDelete {
   id: number
@@ -18,9 +20,10 @@ interface PendingDelete {
 const UNDO_WINDOW_MS = 8000
 
 export const KeysView = (): ReactNode => {
+  const intl = useIntl()
   const { manifest, agent, disk, onePassword, setManifest, refreshKeys, announce } = useAppState()
 
-  const [error, setError] = useState<string>()
+  const [error, setError] = useState<Msg>()
   const [pendingDeletes, setPendingDeletes] = useState<PendingDelete[]>([])
   const nextDeleteId = useRef(0)
   const deleteTimers = useRef(new Map<number, ReturnType<typeof setTimeout>>())
@@ -45,7 +48,7 @@ export const KeysView = (): ReactNode => {
       setPendingDeletes((current) => current.filter((pending) => pending.id !== id))
     }, UNDO_WINDOW_MS)
     deleteTimers.current.set(id, timer)
-    onAnnounce(`Removed ${key.label}. Undo is available for a few seconds.`)
+    onAnnounce({ id: 'keys.removed.announce', values: { label: key.label } })
   }
 
   const undoDelete = (id: number): void => {
@@ -58,7 +61,7 @@ export const KeysView = (): ReactNode => {
     const keys = [...manifest.keys]
     keys.splice(Math.min(entry.index, keys.length), 0, entry.key)
     onChange({ ...manifest, keys })
-    onAnnounce(`Restored ${entry.key.label}.`)
+    onAnnounce({ id: 'keys.restored.announce', values: { label: entry.key.label } })
   }
 
   const importKey = async (key: AgentKey): Promise<void> => {
@@ -75,31 +78,44 @@ export const KeysView = (): ReactNode => {
       onChange({ ...manifest, keys: [...manifest.keys, entry] })
       onRefresh()
     } catch (problem) {
-      setError((problem as Error).message)
+      setError(messageOf(problem))
     }
   }
 
   return (
     <>
-      {error ? <Notice kind="fail">{error}</Notice> : null}
+      {error ? (
+        <Notice kind="fail">
+          <Formatted msg={error} />
+        </Notice>
+      ) : null}
 
       {pendingDeletes.map((entry) => (
         <Notice key={entry.id}>
           <div className="inline" style={{ justifyContent: 'space-between', width: '100%' }}>
             <span>
-              Removed <span className="mono">{entry.key.label}</span>.
+              <FormattedMessage
+                id="keys.pendingDelete.notice"
+                values={{ label: entry.key.label, mono: (chunks) => <span className="mono">{chunks}</span> }}
+              />
             </span>
             <button className="btn sm" onClick={() => undoDelete(entry.id)}>
               <Icon name="refresh" size={14} />
-              Undo
+              <FormattedMessage id="keys.pendingDelete.undo" />
             </button>
           </div>
         </Notice>
       ))}
 
-      <Card title="Imported" icon="key" sub={`${manifest.keys.length} in use here`}>
+      <Card
+        title={intl.formatMessage({ id: 'keys.imported.title' })}
+        icon="key"
+        sub={intl.formatMessage({ id: 'keys.imported.sub' }, { count: manifest.keys.length })}
+      >
         {manifest.keys.length === 0 ? (
-          <p className="empty">Nothing imported yet — pick one below.</p>
+          <p className="empty">
+            <FormattedMessage id="keys.imported.empty" />
+          </p>
         ) : (
           <Rows>
             {manifest.keys.map((key) => {
@@ -114,17 +130,25 @@ export const KeysView = (): ReactNode => {
                     </div>
                   </div>
                   <span className="chip">
-                    {key.source === '1password' ? '1Password' : 'on disk'}
+                    <FormattedMessage
+                      id={key.source === '1password' ? 'keys.row.source.onePassword' : 'keys.row.source.onDisk'}
+                    />
                   </span>
                   {users.length > 0 ? (
                     <span className="chip key">{users.join(', ')}</span>
                   ) : (
-                    <span className="chip none">unused</span>
+                    <span className="chip none">
+                      <FormattedMessage id="keys.row.unused" />
+                    </span>
                   )}
                   <button
                     className="btn ghost danger sm"
                     disabled={users.length > 0}
-                    title={users.length > 0 ? `used by ${users.join(', ')}` : 'remove'}
+                    title={
+                      users.length > 0
+                        ? intl.formatMessage({ id: 'keys.row.remove.usedBy' }, { users: users.join(', ') })
+                        : intl.formatMessage({ id: 'keys.row.remove.title' })
+                    }
                     onClick={() => removeKey(key)}
                   >
                     <Icon name="trash" size={15} />
@@ -139,18 +163,20 @@ export const KeysView = (): ReactNode => {
       <DiskKeys disk={disk} />
 
       <Card
-        title="Available in your agent"
+        title={intl.formatMessage({ id: 'keys.available.title' })}
         icon="download"
-        sub={`${available.length} not imported`}
+        sub={intl.formatMessage({ id: 'keys.available.sub' }, { count: available.length })}
         action={
           <button className="btn ghost sm" onClick={onRefresh}>
             <Icon name="refresh" size={15} />
-            Refresh
+            <FormattedMessage id="keys.action.refresh" />
           </button>
         }
       >
         {available.length === 0 ? (
-          <p className="empty">Everything the agent offers is already imported.</p>
+          <p className="empty">
+            <FormattedMessage id="keys.available.empty" />
+          </p>
         ) : (
           <Rows>
             {available.map((key) => (
@@ -164,7 +190,7 @@ export const KeysView = (): ReactNode => {
                 </div>
                 <button className="btn sm" onClick={() => void importKey(key)}>
                   <Icon name="plus" size={15} />
-                  Import
+                  <FormattedMessage id="keys.action.import" />
                 </button>
               </div>
             ))}
@@ -218,9 +244,10 @@ const OnePassword = ({
   state: OnePasswordState | undefined
   onCreated: () => void
 }): ReactNode => {
+  const intl = useIntl()
   const [vaults, setVaults] = useState<string[]>()
   const [busy, setBusy] = useState<string>()
-  const [error, setError] = useState<string>()
+  const [error, setError] = useState<Msg>()
   const [done, setDone] = useState<string>()
   const [title, setTitle] = useState('')
   const [vault, setVault] = useState('')
@@ -231,9 +258,12 @@ const OnePassword = ({
   if (!state.available) {
     return (
       <Notice>
-        <strong>1Password CLI unavailable</strong> ({state.reason}). {state.hint}
+        <strong>
+          <FormattedMessage id="keys.onePassword.unavailable.title" />
+        </strong>{' '}
+        ({state.reason}). <Formatted msg={state.hint} />
         <div className="faint" style={{ marginTop: 3 }}>
-          Importing keys still works: that reads the SSH agent and needs no sign-in.
+          <FormattedMessage id="keys.onePassword.unavailable.description" />
         </div>
       </Notice>
     )
@@ -245,7 +275,7 @@ const OnePassword = ({
     try {
       await action()
     } catch (problem) {
-      setError((problem as Error).message)
+      setError(messageOf(problem))
     } finally {
       setBusy(undefined)
     }
@@ -253,7 +283,7 @@ const OnePassword = ({
 
   return (
     <Administrative
-      title="Create a key in 1Password"
+      title={intl.formatMessage({ id: 'keys.onePassword.cardTitle' })}
       icon="lock"
       sub={state.account}
       action={
@@ -262,31 +292,33 @@ const OnePassword = ({
           disabled={busy !== undefined}
           onClick={() => void guard('vaults', async () => setVaults(await listVaults()))}
         >
-          {busy === 'vaults' ? 'Waiting…' : 'Load vaults'}
+          <FormattedMessage id={busy === 'vaults' ? 'keys.onePassword.waiting' : 'keys.onePassword.loadVaults'} />
         </button>
       }
     >
       <div className="card-body">
         <p className="faint" style={{ margin: '0 0 10px' }}>
-          The private half is generated inside 1Password and never touches this disk; only the
-          public half is written to ~/.ssh. The first action raises a Touch ID prompt and then
-          waits for you.
+          <FormattedMessage id="keys.onePassword.description" />
         </p>
 
-        {error ? <Notice kind="fail">{error}</Notice> : null}
+        {error ? (
+          <Notice kind="fail">
+            <Formatted msg={error} />
+          </Notice>
+        ) : null}
         {done ? <Notice kind="ok">{done}</Notice> : null}
 
-        <Field label="Title">
+        <Field label={intl.formatMessage({ id: 'keys.onePassword.titleField.label' })}>
           <input
             value={title}
-            placeholder="GitHub signing key"
+            placeholder={intl.formatMessage({ id: 'keys.onePassword.titleField.placeholder' })}
             onChange={(event) => setTitle(event.target.value)}
           />
         </Field>
-        <Field label="Vault">
+        <Field label={intl.formatMessage({ id: 'keys.onePassword.vaultField.label' })}>
           {vaults ? (
             <select value={vault} onChange={(event) => setVault(event.target.value)}>
-              <option value="">choose…</option>
+              <option value="">{intl.formatMessage({ id: 'keys.onePassword.vaultField.choose' })}</option>
               {vaults.map((name) => (
                 <option key={name} value={name}>
                   {name}
@@ -296,18 +328,18 @@ const OnePassword = ({
           ) : (
             <input
               value={vault}
-              placeholder="Vault name"
+              placeholder={intl.formatMessage({ id: 'keys.onePassword.vaultField.placeholder' })}
               onChange={(event) => setVault(event.target.value)}
             />
           )}
         </Field>
-        <Field label="Key type">
+        <Field label={intl.formatMessage({ id: 'keys.onePassword.keyType.label' })}>
           <select
             value={type}
             onChange={(event) => setType(event.target.value as 'Ed25519' | 'RSA4096')}
           >
-            <option value="Ed25519">Ed25519</option>
-            <option value="RSA4096">RSA 4096</option>
+            <option value="Ed25519">{intl.formatMessage({ id: 'keys.onePassword.keyType.ed25519' })}</option>
+            <option value="RSA4096">{intl.formatMessage({ id: 'keys.onePassword.keyType.rsa4096' })}</option>
           </select>
         </Field>
 
@@ -319,22 +351,28 @@ const OnePassword = ({
             void guard('create', async () => {
               const key = await createSshKey({ title: title.trim(), vault: vault.trim(), type })
               setDone(
-                `Created “${key.title}” in ${key.vault}. Import it below, then register it on the account — GitHub keeps authentication and signing keys in separate lists.`
+                intl.formatMessage({ id: 'keys.onePassword.created' }, { title: key.title, vault: key.vault })
               )
               setTitle('')
               onCreated()
             })
           }
         >
-          {busy === 'create' ? 'Waiting for approval…' : 'Create key'}
+          <FormattedMessage
+            id={busy === 'create' ? 'keys.onePassword.waitingForApproval' : 'keys.onePassword.createButton'}
+          />
         </button>
         {busy === undefined && (title.trim() === '' || vault.trim() === '') ? (
           <p className="faint" style={{ margin: '6px 0 0' }}>
-            {title.trim() === '' && vault.trim() === ''
-              ? 'Needs a title and a vault before it can create a key.'
-              : title.trim() === ''
-                ? 'Needs a title before it can create a key.'
-                : 'Needs a vault before it can create a key.'}
+            <FormattedMessage
+              id={
+                title.trim() === '' && vault.trim() === ''
+                  ? 'keys.onePassword.needs.titleAndVault'
+                  : title.trim() === ''
+                    ? 'keys.onePassword.needs.title'
+                    : 'keys.onePassword.needs.vault'
+              }
+            />
           </p>
         ) : null}
       </div>
@@ -343,27 +381,30 @@ const OnePassword = ({
 }
 
 const AgentVaults = (): ReactNode => {
+  const intl = useIntl()
   const [content, setContent] = useState<string>()
   const [pending, setPending] = useState<{ next: string; label: string }>()
-  const [error, setError] = useState<string>()
+  const [error, setError] = useState<Msg>()
   const [added, setAdded] = useState('')
 
   useEffect(() => {
-    void readAgentToml().then(setContent, (problem: unknown) =>
-      setError((problem as Error).message)
-    )
+    void readAgentToml().then(setContent, (problem: unknown) => setError(messageOf(problem)))
   }, [])
 
   if (content === undefined) return null
   const vaults = enabledVaults(content)
 
   return (
-    <Card title="Vaults the agent serves" icon="shield" sub="~/.config/1Password/ssh/agent.toml">
+    <Card
+      title={intl.formatMessage({ id: 'keys.agentVaults.title' })}
+      icon="shield"
+      sub={intl.formatMessage({ id: 'keys.agentVaults.sub' })}
+    >
       <div className="card-body">
         <div className="inline" style={{ flexWrap: 'wrap', marginBottom: 10 }}>
           {vaults.length === 0 ? (
             <span className="faint">
-              none listed — 1Password falls back to its default, usually Private only
+              <FormattedMessage id="keys.agentVaults.none" />
             </span>
           ) : (
             vaults.map((name) => (
@@ -371,9 +412,14 @@ const AgentVaults = (): ReactNode => {
                 {name}
                 <button
                   className="btn ghost sm chip-x"
-                  title="stop serving this vault"
-                  aria-label={`stop serving ${name}`}
-                  onClick={() => setPending({ next: removeVault(content, name), label: `remove “${name}”` })}
+                  title={intl.formatMessage({ id: 'keys.agentVaults.stopServing.title' })}
+                  aria-label={intl.formatMessage({ id: 'keys.agentVaults.stopServing.ariaLabel' }, { name })}
+                  onClick={() =>
+                    setPending({
+                      next: removeVault(content, name),
+                      label: intl.formatMessage({ id: 'keys.agentVaults.pending.remove' }, { name })
+                    })
+                  }
                 >
                   <Icon name="x" size={13} />
                 </button>
@@ -385,22 +431,32 @@ const AgentVaults = (): ReactNode => {
         <div className="inline">
           <input
             value={added}
-            placeholder="Vault name to enable"
+            placeholder={intl.formatMessage({ id: 'keys.agentVaults.addPlaceholder' })}
             onChange={(event) => setAdded(event.target.value)}
           />
           <button
             className="btn sm"
             disabled={added.trim() === '' || vaults.includes(added.trim())}
             onClick={() => {
-              setPending({ next: addVault(content, added.trim()), label: `enable “${added.trim()}”` })
+              setPending({
+                next: addVault(content, added.trim()),
+                label: intl.formatMessage(
+                  { id: 'keys.agentVaults.pending.enable' },
+                  { name: added.trim() }
+                )
+              })
               setAdded('')
             }}
           >
-            Add
+            <FormattedMessage id="keys.agentVaults.add" />
           </button>
         </div>
 
-        {error ? <Notice kind="fail">{error}</Notice> : null}
+        {error ? (
+          <Notice kind="fail">
+            <Formatted msg={error} />
+          </Notice>
+        ) : null}
       </div>
 
       {pending ? (
@@ -417,14 +473,14 @@ const AgentVaults = (): ReactNode => {
                       setContent(pending.next)
                       setPending(undefined)
                     },
-                    (problem: unknown) => setError((problem as Error).message)
+                    (problem: unknown) => setError(messageOf(problem))
                   )
               }
             >
-              Write agent.toml — {pending.label}
+              {intl.formatMessage({ id: 'keys.agentVaults.writeButton' }, { label: pending.label })}
             </button>
             <button className="btn ghost" onClick={() => setPending(undefined)}>
-              Cancel
+              <FormattedMessage id="keys.agentVaults.cancel" />
             </button>
           </div>
         </>
@@ -443,23 +499,25 @@ const DiskKeys = ({ disk }: { disk: DiskKey[] }): ReactNode => {
   return (
     <Notice kind={kind}>
       <strong>
-        {privates.length} private key{privates.length === 1 ? '' : 's'} on disk, unencrypted
-        {tracked.length > 0
-          ? `, ${tracked.length} of them already tracked by git`
-          : ''}
-        .
+        <FormattedMessage
+          id="keys.diskKeys.summary"
+          values={{ count: privates.length, tracked: tracked.length }}
+        />
       </strong>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
         {privates.map((key) => (
           <div className="inline" key={key.path} style={{ justifyContent: 'space-between' }}>
             <span className="mono wrap">{key.path}</span>
-            {key.trackedInRepo ? <span className="chip fail">tracked by git</span> : null}
+            {key.trackedInRepo ? (
+              <span className="chip fail">
+                <FormattedMessage id="keys.diskKeys.trackedChip" />
+              </span>
+            ) : null}
           </div>
         ))}
       </div>
       <p className="faint" style={{ margin: '10px 0 0' }}>
-        Import them into 1Password and delete the files. Deleting a private key locally does not
-        revoke it: if it is still registered on the server it stays a valid credential.
+        <FormattedMessage id="keys.diskKeys.description" />
       </p>
     </Notice>
   )

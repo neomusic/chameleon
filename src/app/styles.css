@@ -448,6 +448,13 @@ button {
   flex-wrap: wrap;
 }
 
+.locale-picker {
+  width: auto;
+  padding: 4px 8px;
+  border-radius: 7px;
+  font-size: 12px;
+}
+
 /* ---------- form ---------- */
 
 input[type='text'],

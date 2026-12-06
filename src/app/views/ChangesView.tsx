@@ -1,34 +1,17 @@
 import { useState, type ReactNode } from 'react'
+import { FormattedMessage, useIntl } from 'react-intl'
+import { richTags } from '@i18n/rich'
 import type { BackupIndex, FilePlan, GeneratePlan } from '@shared/types'
 import { useAppState } from '../AppState'
 import { Icon } from '../icons'
-import { Card, Diff, Empty, Notice, Rows, short, Switch, Toolbar } from '../ui'
-
-const summarizePlan = (plan: GeneratePlan, changed: FilePlan[]): string => {
-  const confined = changed.filter((file) => file.confined).length
-  const whole = changed.length - confined
-  const parts: string[] = []
-  if (confined > 0) parts.push(`${confined} confined to the region between markers`)
-  if (whole > 0) parts.push(`${whole} replaced outright`)
-
-  const fileWord = changed.length === 1 ? 'file' : 'files'
-  let summary = `${changed.length} ${fileWord} will change`
-  if (parts.length > 0) summary += ` — ${parts.join(', ')}`
-  summary += '.'
-
-  summary +=
-    plan.orphans.length > 0
-      ? ` ${plan.orphans.length} leftover identity file${plan.orphans.length === 1 ? '' : 's'} can also be removed, below.`
-      : ' Nothing is being removed.'
-
-  return summary
-}
+import { Card, Diff, Empty, Formatted, Notice, Rows, short, Switch, Toolbar } from '../ui'
 
 const stripDiffHeader = (diff: string): string => {
   return diff.replace(/^Index: [^\n]*\n=+\n/, '')
 }
 
 export const ChangesView = (): ReactNode => {
+  const intl = useIntl()
   const {
     plan,
     backups,
@@ -49,9 +32,26 @@ export const ChangesView = (): ReactNode => {
 
   const confirmRestore = (backup: BackupIndex): void => {
     setPendingRestoreId(backup.id)
-    onAnnounce(
-      `Confirm restoring the backup from ${new Date(backup.when).toLocaleString()}. This rewrites ${backup.entries.length} file(s). Restore to continue, or Cancel.`
-    )
+    onAnnounce({
+      id: 'changes.restore.confirmAnnounce',
+      values: {
+        when: intl.formatDate(new Date(backup.when), { dateStyle: 'medium', timeStyle: 'short' }),
+        count: backup.entries.length
+      }
+    })
+  }
+
+  const summary = (plan: GeneratePlan, changed: FilePlan[]) => {
+    const confined = changed.filter((file) => file.confined).length
+    const whole = changed.length - confined
+    const parts = confined > 0 && whole > 0 ? 'both' : confined > 0 ? 'confinedOnly' : whole > 0 ? 'wholeOnly' : 'none'
+    return {
+      count: changed.length,
+      parts,
+      confinedCount: confined,
+      wholeCount: whole,
+      orphans: plan.orphans.length
+    }
   }
 
   return (
@@ -63,25 +63,37 @@ export const ChangesView = (): ReactNode => {
           onClick={onApply}
         >
           <Icon name="check" size={15} />
-          {applying ? 'Writing…' : 'Apply'}
+          <FormattedMessage id={applying ? 'changes.action.writing' : 'changes.action.apply'} />
         </button>
       </Toolbar>
 
-      {error ? <Notice kind="fail">{error}</Notice> : null}
+      {error ? (
+        <Notice kind="fail">
+          <Formatted msg={error} />
+        </Notice>
+      ) : null}
       {outcome ? (
         <Notice kind="ok">
-          Wrote {outcome.written.length} file(s)
-          {outcome.removed.length > 0 ? `, removed ${outcome.removed.length}` : ''}. Backup{' '}
-          <span className="mono">{outcome.backupId}</span>.
+          <FormattedMessage
+            id="changes.outcome.wrote"
+            values={{
+              written: outcome.written.length,
+              removed: outcome.removed.length,
+              backupId: outcome.backupId,
+              ...richTags
+            }}
+          />
         </Notice>
       ) : null}
       {plan && plan.blockers.length > 0 ? (
         <Notice kind="fail">
-          <strong>Blocked — nothing can be written.</strong>
+          <strong>
+            <FormattedMessage id="changes.blocked.title" />
+          </strong>
           <ul style={{ margin: '5px 0 0', paddingLeft: 16 }}>
-            {plan.blockers.map((blocker) => (
-              <li key={blocker} className="mono">
-                {blocker}
+            {plan.blockers.map((blocker, index) => (
+              <li key={`${blocker.id}:${index}`} className="mono">
+                <Formatted msg={blocker} />
               </li>
             ))}
           </ul>
@@ -89,9 +101,12 @@ export const ChangesView = (): ReactNode => {
       ) : null}
 
       <Card
-        title="Files"
+        title={intl.formatMessage({ id: 'changes.files.title' })}
         icon="pencil"
-        sub={`${changed.length} of ${plan?.files.length ?? 0}`}
+        sub={intl.formatMessage(
+          { id: 'changes.files.sub' },
+          { changed: changed.length, total: plan?.files.length ?? 0 }
+        )}
         action={
           changed.length > 1 ? (
             <div className="toolbar">
@@ -99,24 +114,28 @@ export const ChangesView = (): ReactNode => {
                 className="btn ghost sm"
                 onClick={() => setOpenFiles(new Set(changed.map((file) => file.path)))}
               >
-                Expand all
+                <FormattedMessage id="changes.files.expandAll" />
               </button>
               <button className="btn ghost sm" onClick={() => setOpenFiles(new Set())}>
-                Collapse all
+                <FormattedMessage id="changes.files.collapseAll" />
               </button>
             </div>
           ) : null
         }
       >
         {plan === undefined ? (
-          <Empty>Comparing your settings against what's on disk…</Empty>
+          <Empty>
+            <FormattedMessage id="changes.empty.comparing" />
+          </Empty>
         ) : changed.length === 0 ? (
-          <Empty>Everything on disk already matches your settings.</Empty>
+          <Empty>
+            <FormattedMessage id="changes.empty.matches" />
+          </Empty>
         ) : (
           <>
             <div className="card-body">
               <p className="dim" style={{ margin: 0 }}>
-                {summarizePlan(plan, changed)}
+                <FormattedMessage id="changes.summary" values={summary(plan, changed)} />
               </p>
             </div>
             {changed.map((file) => (
@@ -138,15 +157,25 @@ export const ChangesView = (): ReactNode => {
                   <Icon name="pencil" size={15} />
                   <span className="mono grow">{short(file.path)}</span>
                   {file.absorbed.length > 0 ? (
-                    <span className="chip">absorbs {file.absorbed.length}</span>
+                    <span className="chip">
+                      <FormattedMessage
+                        id="changes.file.absorbsChip"
+                        values={{ count: file.absorbed.length }}
+                      />
+                    </span>
                   ) : null}
-                  <span className="chip">{file.confined ? 'between markers' : 'whole file'}</span>
+                  <span className="chip">
+                    <FormattedMessage
+                      id={file.confined ? 'changes.file.confinedChip' : 'changes.file.wholeChip'}
+                    />
+                  </span>
                 </summary>
                 {file.absorbed.length > 0 ? (
                   <div className="card-body faint">
-                    Hand-written blocks pulled into the managed region:{' '}
-                    <span className="mono">{file.absorbed.join(', ')}</span>. Your comments stay
-                    where they are.
+                    <FormattedMessage
+                      id="changes.file.absorbedNote"
+                      values={{ list: file.absorbed.join(', '), ...richTags }}
+                    />
                   </div>
                 ) : null}
                 <Diff text={stripDiffHeader(file.diff)} />
@@ -157,24 +186,31 @@ export const ChangesView = (): ReactNode => {
       </Card>
 
       {plan && plan.orphans.length > 0 ? (
-        <Card title="Leftover identity files" icon="trash" sub={`${plan.orphans.length}`}>
+        <Card
+          title={intl.formatMessage({ id: 'changes.orphans.title' })}
+          icon="trash"
+          sub={`${plan.orphans.length}`}
+        >
           <div className="card-body">
             <p className="faint" style={{ marginTop: 0 }}>
-              No rule points at these any more. Harmless, since nothing includes them, but a stale
-              one re-referenced by hand would quietly bring a rule back.
+              <FormattedMessage id="changes.orphans.description" />
             </p>
             <div className="mono dim" style={{ marginBottom: 10 }}>
               {plan.orphans.join('\n')}
             </div>
             <Switch checked={removeOrphans} onChange={onToggleOrphans}>
-              delete them when applying
+              <FormattedMessage id="changes.orphans.switch" />
             </Switch>
           </div>
         </Card>
       ) : null}
 
       {backups.length > 0 ? (
-        <Card title="Backups" icon="history" sub="newest first">
+        <Card
+          title={intl.formatMessage({ id: 'changes.backups.title' })}
+          icon="history"
+          sub={intl.formatMessage({ id: 'changes.backups.sub' })}
+        >
           <Rows>
             {backups.map((backup) => {
               const confirming = pendingRestoreId === backup.id
@@ -184,11 +220,15 @@ export const ChangesView = (): ReactNode => {
                     <Icon name="history" size={16} />
                     <div className="grow">
                       <div>
-                        {new Date(backup.when).toLocaleString(undefined, {
+                        {intl.formatDate(new Date(backup.when), {
                           dateStyle: 'medium',
                           timeStyle: 'short'
                         })}{' '}
-                        · {backup.entries.length} file(s)
+                        ·{' '}
+                        <FormattedMessage
+                          id="changes.backups.row.fileCount"
+                          values={{ count: backup.entries.length }}
+                        />
                       </div>
                       <div className="faint mono">{backup.id}</div>
                     </div>
@@ -198,22 +238,25 @@ export const ChangesView = (): ReactNode => {
                       onClick={() => confirmRestore(backup)}
                     >
                       <Icon name="refresh" size={15} />
-                      Restore
+                      <FormattedMessage id="changes.backups.restore" />
                     </button>
                   </div>
 
                   {confirming ? (
                     <div className="card-body">
                       <p className="faint" style={{ marginTop: 0 }}>
-                        Rewrites these files with what this backup captured, in place of what's
-                        there now:
+                        <FormattedMessage id="changes.backups.confirm.description" />
                       </p>
                       <div className="mono dim" style={{ marginBottom: 10 }}>
                         {backup.entries
                           .map(
                             (entry) =>
                               short(entry.path) +
-                              (entry.existed ? '' : ' (did not exist — will be deleted again)')
+                              (entry.existed
+                                ? ''
+                                : intl.formatMessage({
+                                    id: 'changes.backups.confirm.entry.deletedAgain'
+                                  }))
                           )
                           .join('\n')}
                       </div>
@@ -227,13 +270,16 @@ export const ChangesView = (): ReactNode => {
                           }}
                         >
                           <Icon name="check" size={15} />
-                          Restore — overwrite {backup.entries.length} file(s)
+                          <FormattedMessage
+                            id="changes.backups.confirm.restoreButton"
+                            values={{ count: backup.entries.length }}
+                          />
                         </button>
                         <button
                           className="btn ghost"
                           onClick={() => setPendingRestoreId(undefined)}
                         >
-                          Cancel
+                          <FormattedMessage id="changes.backups.confirm.cancel" />
                         </button>
                       </div>
                     </div>
