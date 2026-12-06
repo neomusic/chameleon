@@ -19,7 +19,6 @@ use serde::Serialize;
 use tokio::process::Command;
 use tokio::time::timeout;
 
-/// Commands resolved through PATH. Deliberately short and fixed.
 const ALLOWED_COMMANDS: &[&str] = &[
     "ssh",
     "ssh-add",
@@ -30,15 +29,13 @@ const ALLOWED_COMMANDS: &[&str] = &[
     "op",
 ];
 
-/// Absolute paths worth special-casing: Tower's bundled git is how we find out
-/// what the GUI client resolves, and the CLI lives in ~/.local/bin.
 const ALLOWED_ABSOLUTE: &[&str] = &[
     "/Applications/Tower.app/Contents/Resources/git/bin/git",
     "/Applications/1Password.app/Contents/MacOS/op-ssh-sign",
 ];
 
-/// A GUI app does not inherit the shell's PATH, so Homebrew and ~/.local/bin
-/// have to be added back or `op` and `git-identity` would simply not be found.
+// A GUI app does not inherit the shell's PATH, so Homebrew and ~/.local/bin
+// have to be added back or `op` and `git-identity` would simply not be found.
 fn build_path() -> String {
     let home = home_dir_path();
     let mut dirs: Vec<String> = vec![
@@ -101,7 +98,6 @@ fn check_command(command: &str) -> Result<(), String> {
     if ALLOWED_COMMANDS.contains(&command) || ALLOWED_ABSOLUTE.contains(&command) {
         return Ok(());
     }
-    // An absolute path under ~/.local/bin is how the CLI is normally reached.
     let home = home_dir_path();
     let local_bin = home.join(".local/bin");
     if Path::new(command).starts_with(&local_bin) {
@@ -196,8 +192,6 @@ async fn write_text(path: String, content: String, mode: Option<u32>) -> Result<
     Ok(())
 }
 
-/// Deletes a file. Directories are refused: nothing this app manages is one,
-/// and a recursive delete is not a capability worth having.
 #[tauri::command]
 async fn remove_file(path: String) -> Result<(), String> {
     let resolved = resolve_inside_home(&path)?;
@@ -240,8 +234,6 @@ async fn run_command(
             stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
             timed_out: false,
         }),
-        // A command that is missing or not executable is reported, not thrown:
-        // callers decide what an absent `op` means.
         Ok(Err(error)) => Ok(RunResult {
             code: None,
             stdout: String::new(),
@@ -280,9 +272,6 @@ mod tests {
 
     #[test]
     fn rejects_traversal_out_of_home() {
-        // The interesting case: a path that starts inside the home directory
-        // and climbs out of it, which is what a hand-edited manifest could
-        // contain.
         let sneaky = format!("{}/../../etc/passwd", home_dir_path().display());
         assert!(resolve_inside_home(&sneaky).is_err());
         assert!(resolve_inside_home("~/../../etc/passwd").is_err());
@@ -335,10 +324,6 @@ pub fn run() {
             remove_file,
             run_command
         ])
-        // One window, and closing it is how you are done with the app. macOS
-        // keeps a process alive after its last window goes — right for a
-        // document app, and only a puzzling "running in background" in the
-        // Dock for a tool like this one.
         .on_window_event(|window, event| {
             if matches!(event, tauri::WindowEvent::CloseRequested { .. }) {
                 window.app_handle().exit(0);

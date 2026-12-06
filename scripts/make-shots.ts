@@ -234,7 +234,6 @@ for (const [name, shot] of Object.entries(SHOTS)) {
   writeFileSync(html, page(shot.body, shot.active, shot.title, shot.action))
   execFileSync('qlmanage', ['-t', '-s', String(OUTPUT), '-o', work, html], { stdio: 'ignore' })
 
-  // Geometry is known now, so the backdrop can be trimmed to a tidy frame.
   const rendered = join(work, `${name}.html.png`)
   const scale = OUTPUT / CANVAS
   execFileSync(

@@ -1,14 +1,4 @@
-/**
- * Exercises the write path end to end against a *copy* of the real config,
- * inside a throwaway home directory. Nothing real is touched.
- *
- *   npx tsx scripts/apply-test.ts
- *
- * What it proves, in order: the apply writes, the result is idempotent (a
- * second plan finds nothing to do), the user's own content survives, the
- * generated config behaves identically under `ssh -G`, and a restore puts
- * every byte back.
- */
+// npx tsx scripts/apply-test.ts
 import { execFileSync } from 'node:child_process'
 import { cp, mkdir, mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -17,8 +7,6 @@ import { join } from 'node:path'
 const realHome = process.env['HOME'] ?? ''
 const sandbox = await mkdtemp(join(tmpdir(), 'git-identity-test-'))
 
-// The adapter resolves $HOME when initIo runs, so it has to be redirected
-// before anything from src/lib is imported.
 process.env['HOME'] = sandbox
 
 const { planFiles, applyPlan, listBackups, restoreBackup } = await import('../src/lib/apply')

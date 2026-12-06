@@ -1,11 +1,4 @@
-/**
- * Terminal harness for the half of the app that has no UI: import the live
- * config, render it back, and check that the write would stay inside its
- * markers. Run with `npm run selftest`.
- *
- * Writes nothing. The point is to be able to verify the round-trip against the
- * real files before the app is ever allowed to touch them.
- */
+// npm run selftest
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { enabledVaults, readAgentToml } from '../src/lib/agentToml'
@@ -23,7 +16,6 @@ import { findKey, resolveProfile } from '../src/shared/manifest'
 const line = (label: string): void => console.log(`\n=== ${label} ===`)
 
 const main = async (): Promise<void> => {
-  // Same logic as the app, different adapter: node instead of the Rust side.
   await initIo(nodeIo)
 
   line('import from system')
@@ -98,8 +90,6 @@ const main = async (): Promise<void> => {
   line('diff preview (ssh config)')
   console.log(sshPlan?.diff ? indent(sshPlan.diff) : '  (no change)')
 
-  // --preview <dir> dumps what would be written, so the result can be reviewed
-  // and diffed as whole files instead of hunks. Still writes nothing real.
   const previewFlag = process.argv.indexOf('--preview')
   if (previewFlag !== -1) {
     const dir = process.argv[previewFlag + 1]
@@ -127,8 +117,6 @@ const main = async (): Promise<void> => {
       ? `  available, connected as ${op.account}`
       : `  unavailable (${op.reason}): ${op.hint}`
   )
-  // Vault listing is deliberately not called here: it is a privileged call and
-  // would raise a Touch ID prompt in the middle of a terminal run.
   console.log(`  vaults served by the agent: ${enabledVaults(await readAgentToml()).join(', ')}`)
 
   line('repo scan (via git-identity --json)')
