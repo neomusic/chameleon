@@ -1,19 +1,4 @@
-import type { DirEntry, RunResult } from '@models/io'
-
-export interface Io {
-  homeDir(): Promise<string>
-  readText(path: string): Promise<string>
-  readDir(path: string): Promise<DirEntry[]>
-  exists(path: string): Promise<boolean>
-  writeText(path: string, content: string, mode?: number): Promise<void>
-  removeFile(path: string): Promise<void>
-  run(
-    command: string,
-    args: string[],
-    options?: { timeoutMs?: number; cwd?: string; env?: Record<string, string> }
-  ): Promise<RunResult>
-  fetchText(url: string, timeoutMs?: number): Promise<string | undefined>
-}
+import type { Io } from '@models/io'
 
 let current: Io | undefined
 let home = ''

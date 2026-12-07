@@ -10,12 +10,8 @@ import {
 import { tryit } from 'radash'
 import { IntlProvider } from 'react-intl'
 import { STORAGE_KEY } from '@config/locale'
+import type { LocaleContextValue } from '@models/locale'
 import { messagesFor, resolveLocale } from './locales'
-
-interface LocaleContextValue {
-  locale: string
-  setLocale: (code: string) => void
-}
 
 const LocaleContext = createContext<LocaleContextValue | null>(null)
 

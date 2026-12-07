@@ -7,3 +7,8 @@ export const importResultSchema = z.object({
   notes: z.array(msgSchema)
 })
 export type ImportResult = z.infer<typeof importResultSchema>
+
+export interface IncludeRule {
+  folder: string
+  path: string
+}

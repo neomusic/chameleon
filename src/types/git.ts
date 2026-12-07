@@ -31,3 +31,9 @@ export const absorbResultSchema = z.object({
   absorbed: z.array(z.string())
 })
 export type AbsorbResult = z.infer<typeof absorbResultSchema>
+
+export interface ConsumedBody {
+  end: number
+  body: string[]
+  trailing: string[]
+}

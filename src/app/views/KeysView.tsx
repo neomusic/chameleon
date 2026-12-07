@@ -8,22 +8,17 @@ import { KeySource, type ImportedKey } from '@models/manifest'
 import { NoticeKind } from '@models/checks'
 import { SshKeyAlgorithm, type AgentKey, type DiskKey } from '@models/keys'
 import type { OnePasswordState } from '@models/onepassword'
+import type { PendingDeleteKey } from '@models/app'
 import { useAppState } from '../AppState'
 import { Icon, type IconName } from '../icons'
 import { Card, Empty, Field, Formatted, Notice, Rows } from '../ui'
-
-interface PendingDelete {
-  id: number
-  key: ImportedKey
-  index: number
-}
 
 export const KeysView = (): ReactNode => {
   const intl = useIntl()
   const { manifest, agent, disk, onePassword, setManifest, refreshKeys, announce } = useAppState()
 
   const [error, setError] = useState<Msg>()
-  const [pendingDeletes, setPendingDeletes] = useState<PendingDelete[]>([])
+  const [pendingDeletes, setPendingDeletes] = useState<PendingDeleteKey[]>([])
   const nextDeleteId = useRef(0)
   const deleteTimers = useRef(new Map<number, ReturnType<typeof setTimeout>>())
 

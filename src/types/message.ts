@@ -15,3 +15,8 @@ export const msgSchema: z.ZodType<Msg> = z.lazy(() =>
     values: z.record(z.string(), z.union([z.string(), z.number(), msgSchema])).optional()
   })
 )
+
+export interface CustomIssueParams {
+  id: MessageId
+  values?: Record<string, string | number | Msg>
+}

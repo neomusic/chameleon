@@ -3,8 +3,7 @@ import { access, mkdir, readdir, readFile, unlink, writeFile } from 'node:fs/pro
 import { homedir } from 'node:os'
 import { dirname } from 'node:path'
 import { COMMAND_TIMEOUT_MS, FETCH_TIMEOUT_MS } from '@config/timeouts'
-import type { DirEntry, RunResult } from '@models/io'
-import type { Io } from './io'
+import type { DirEntry, Io, RunResult } from '@models/io'
 
 const EXTRA_PATH = ['/opt/homebrew/bin', '/usr/local/bin', `${homedir()}/.local/bin`]
 

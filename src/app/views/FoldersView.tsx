@@ -9,22 +9,17 @@ import type { Msg } from '@models/message'
 import { findKey, folderRules, normalizeFolder } from '@shared/manifest'
 import { CheckStatus, type Check } from '@models/checks'
 import type { Manifest, Profile } from '@models/manifest'
+import type { PendingDeleteProfile } from '@models/app'
 import { useAppState } from '../AppState'
 import { Icon } from '../icons'
 import { Card, Empty, Formatted, Notice, Status, Toolbar } from '../ui'
 import { FolderEditor } from './FolderEditor'
 
-interface PendingDelete {
-  id: number
-  profile: Profile
-  index: number
-}
-
 export const FoldersView = (): ReactNode => {
   const intl = useIntl()
   const { manifest, checks, notes, setManifest, editing, setEditing, announce } = useAppState()
 
-  const [pendingDeletes, setPendingDeletes] = useState<PendingDelete[]>([])
+  const [pendingDeletes, setPendingDeletes] = useState<PendingDeleteProfile[]>([])
   const nextDeleteId = useRef(0)
   const deleteTimers = useRef(new Map<number, ReturnType<typeof setTimeout>>())
 

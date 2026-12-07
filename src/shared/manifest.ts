@@ -1,13 +1,7 @@
 import { z } from 'zod'
-import type { MessageId } from '@i18n/ids'
-import type { ImportedKey, Manifest, Profile } from '@models/manifest'
+import type { FolderRule, ImportedKey, Manifest, Profile } from '@models/manifest'
 import { HOME_FOLDER } from '@config/paths'
-import type { Msg } from '@models/message'
-
-interface CustomIssueParams {
-  id: MessageId
-  values?: Record<string, string | number | Msg>
-}
+import type { CustomIssueParams, Msg } from '@models/message'
 
 const hasMsgId = (params: unknown): params is CustomIssueParams => {
   return (
@@ -25,12 +19,6 @@ export const msgFromIssue = (issue: z.ZodIssue): Msg => {
     id: 'validate.schema',
     values: { path: issue.path.join('.') || 'manifest', message: issue.message }
   }
-}
-
-export interface FolderRule {
-  folder: string
-  profile: Profile
-  profileIndex: number
 }
 
 export const folderRules = (manifest: Manifest): FolderRule[] => {

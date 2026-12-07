@@ -1,4 +1,4 @@
-import type { AbsorbResult } from '@models/git'
+import type { AbsorbResult, ConsumedBody } from '@models/git'
 
 // OpenSSH keeps the first matching Host block, git's [includeIf] keeps the
 // last, so a block the app owns has to be removed from outside the managed
@@ -72,12 +72,6 @@ export const absorbIncludeIfSections = (content: string): AbsorbResult => {
   }
 
   return { content: collapseBlankRuns(kept).join('\n'), absorbed }
-}
-
-interface ConsumedBody {
-  end: number
-  body: string[]
-  trailing: string[]
 }
 
 // A human-written line is never deleted: a trailing comment run documents

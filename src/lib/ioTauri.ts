@@ -1,7 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
 import { COMMAND_TIMEOUT_MS, FETCH_TIMEOUT_MS } from '@config/timeouts'
-import type { DirEntry, RunResult } from '@models/io'
-import type { Io } from './io'
+import type { DirEntry, Io, RunResult } from '@models/io'
 
 export const tauriIo: Io = {
   homeDir: () => invoke<string>('home_dir'),

@@ -15,50 +15,13 @@ import { loadManifest, saveManifest } from '@lib/manifest'
 import { listAgentKeys, listDiskKeys, onePasswordState } from '@lib/onepassword'
 import { messageOf } from '@shared/message'
 import type { Msg } from '@models/message'
-import type { Manifest, Profile } from '@models/manifest'
+import type { Manifest } from '@models/manifest'
 import type { ApplyOutcome, BackupIndex, GeneratePlan } from '@models/apply'
 import { CheckStatus, type Check } from '@models/checks'
 import type { AgentKey, DiskKey } from '@models/keys'
 import type { OnePasswordState } from '@models/onepassword'
 import type { RepoScan } from '@models/repo'
-
-export interface EditingState {
-  index: number
-  draft: Profile
-}
-
-interface AppStateValue {
-  manifest: Manifest | undefined
-  setManifest: (manifest: Manifest) => void
-  notes: Msg[]
-  checks: Check[]
-  plan: GeneratePlan | undefined
-  agent: AgentKey[]
-  disk: DiskKey[]
-  onePassword: OnePasswordState | undefined
-  refreshKeys: () => void
-  scan: RepoScan | undefined
-  scanError: Msg | undefined
-  runScan: () => void
-  backups: BackupIndex[]
-  outcome: ApplyOutcome | undefined
-  applyError: Msg | undefined
-  removeOrphans: boolean
-  setRemoveOrphans: (value: boolean) => void
-  apply: () => void
-  restore: (id: string) => void
-  checksBusy: boolean
-  runDoctor: () => void
-  fatal: Msg | undefined
-  busy: Record<string, boolean>
-  editing: EditingState | undefined
-  setEditing: (editing: EditingState | undefined) => void
-  announce: (msg: Msg) => void
-  announcement: Msg | undefined
-  changed: number
-  failing: number
-  applyDisabled: boolean
-}
+import type { AppStateValue, EditingState } from '@models/app'
 
 const AppStateContext = createContext<AppStateValue | null>(null)
 

@@ -84,3 +84,10 @@ export const loadedManifestSchema = z.object({
   existed: z.boolean()
 })
 export type LoadedManifest = z.infer<typeof loadedManifestSchema>
+
+// Derived in-memory from an already-validated Manifest - no zod schema.
+export interface FolderRule {
+  folder: string
+  profile: Profile
+  profileIndex: number
+}

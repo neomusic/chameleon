@@ -8,3 +8,9 @@ export interface LocaleDef {
   nativeName: string
   messages: Record<MessageId, string>
 }
+
+// React context value - function-bearing, UI-local, no zod schema.
+export interface LocaleContextValue {
+  locale: string
+  setLocale: (code: string) => void
+}

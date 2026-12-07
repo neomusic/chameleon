@@ -2,7 +2,7 @@ import { tryit, unique } from 'radash'
 import type { Msg } from '@models/message'
 import { KeySource, type ImportedKey, type Profile } from '@models/manifest'
 import type { AgentKey } from '@models/keys'
-import type { ImportResult } from '@models/import'
+import type { ImportResult, IncludeRule } from '@models/import'
 import type { GitConfigEntry, SshHostBlock } from '@models/git'
 import { io } from './io'
 import { listAgentKeys } from './onepassword'
@@ -81,11 +81,6 @@ export const importFromSystem = async (): Promise<ImportResult> => {
     manifest: { version: 1, keys, profiles, lockedHosts: findLockedHosts(sshBlocks, aliases) },
     notes
   }
-}
-
-interface IncludeRule {
-  folder: string
-  path: string
 }
 
 const readIncludeRules = (gitconfig: string): IncludeRule[] => {
