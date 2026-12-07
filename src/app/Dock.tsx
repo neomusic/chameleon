@@ -97,8 +97,11 @@ const DockButton = ({
       className="dock-item"
       aria-label={item.label}
       style={{ width: size, height: size }}
-      onHoverStart={() => setLabelled(true)}
-      onHoverEnd={() => setLabelled(false)}
+      // Plain DOM events, not framer-motion's onHoverStart/onHoverEnd: those
+      // gesture props lose their "leave" half when the wrapped component is
+      // react-router's NavLink, leaving the label stuck visible.
+      onMouseEnter={() => setLabelled(true)}
+      onMouseLeave={() => setLabelled(false)}
       onFocus={() => setLabelled(true)}
       onBlur={() => setLabelled(false)}
     >
