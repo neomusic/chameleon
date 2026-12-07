@@ -12,5 +12,6 @@ export const NAV: readonly NavItem[] = [
   { path: '/keys', labelId: 'nav.keys', icon: 'key' },
   { path: '/repos', labelId: 'nav.repos', icon: 'branch' },
   { path: '/doctor', labelId: 'nav.doctor', icon: 'shield' },
-  { path: '/changes', labelId: 'nav.changes', icon: 'pencil' }
+  { path: '/changes', labelId: 'nav.changes', icon: 'pencil' },
+  { path: '/settings', labelId: 'nav.settings', icon: 'cog' }
 ]

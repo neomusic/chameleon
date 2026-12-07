@@ -117,8 +117,13 @@ const en = {
   'nav.repos': 'Repositories',
   'nav.doctor': 'Doctor',
   'nav.changes': 'Changes',
+  'nav.settings': 'Settings',
 
   'dock.sectionsLabel': 'Sections',
+
+  'settings.language.title': 'Language',
+  'settings.language.sub': 'the language the interface is shown in',
+  'settings.language.label': 'Language',
 
   'status.ok': 'ok',
   'status.warn': 'warn',

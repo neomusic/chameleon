@@ -1,9 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { addVault, enabledVaults, readAgentToml, removeVault } from '@lib/agentToml'
-import { io } from '@lib/io'
 import { createSshKey, listVaults, writePublicKey } from '@lib/onepassword'
-import { paths } from '@lib/paths'
 import { messageOf, type Msg } from '@shared/message'
 import type { ImportedKey } from '@shared/manifest'
 import type { AgentKey, DiskKey, OnePasswordState } from '@shared/types'
@@ -199,7 +196,6 @@ export const KeysView = (): ReactNode => {
       </Card>
 
       <OnePassword state={onePassword} onCreated={onRefresh} />
-      <AgentVaults />
     </>
   )
 }
@@ -377,115 +373,6 @@ const OnePassword = ({
         ) : null}
       </div>
     </Administrative>
-  )
-}
-
-const AgentVaults = (): ReactNode => {
-  const intl = useIntl()
-  const [content, setContent] = useState<string>()
-  const [pending, setPending] = useState<{ next: string; label: string }>()
-  const [error, setError] = useState<Msg>()
-  const [added, setAdded] = useState('')
-
-  useEffect(() => {
-    void readAgentToml().then(setContent, (problem: unknown) => setError(messageOf(problem)))
-  }, [])
-
-  if (content === undefined) return null
-  const vaults = enabledVaults(content)
-
-  return (
-    <Card
-      title={intl.formatMessage({ id: 'keys.agentVaults.title' })}
-      icon="shield"
-      sub={intl.formatMessage({ id: 'keys.agentVaults.sub' })}
-    >
-      <div className="card-body">
-        <div className="inline" style={{ flexWrap: 'wrap', marginBottom: 10 }}>
-          {vaults.length === 0 ? (
-            <span className="faint">
-              <FormattedMessage id="keys.agentVaults.none" />
-            </span>
-          ) : (
-            vaults.map((name) => (
-              <span className="chip" key={name}>
-                {name}
-                <button
-                  className="btn ghost sm chip-x"
-                  title={intl.formatMessage({ id: 'keys.agentVaults.stopServing.title' })}
-                  aria-label={intl.formatMessage({ id: 'keys.agentVaults.stopServing.ariaLabel' }, { name })}
-                  onClick={() =>
-                    setPending({
-                      next: removeVault(content, name),
-                      label: intl.formatMessage({ id: 'keys.agentVaults.pending.remove' }, { name })
-                    })
-                  }
-                >
-                  <Icon name="x" size={13} />
-                </button>
-              </span>
-            ))
-          )}
-        </div>
-
-        <div className="inline">
-          <input
-            value={added}
-            placeholder={intl.formatMessage({ id: 'keys.agentVaults.addPlaceholder' })}
-            onChange={(event) => setAdded(event.target.value)}
-          />
-          <button
-            className="btn sm"
-            disabled={added.trim() === '' || vaults.includes(added.trim())}
-            onClick={() => {
-              setPending({
-                next: addVault(content, added.trim()),
-                label: intl.formatMessage(
-                  { id: 'keys.agentVaults.pending.enable' },
-                  { name: added.trim() }
-                )
-              })
-              setAdded('')
-            }}
-          >
-            <FormattedMessage id="keys.agentVaults.add" />
-          </button>
-        </div>
-
-        {error ? (
-          <Notice kind="fail">
-            <Formatted msg={error} />
-          </Notice>
-        ) : null}
-      </div>
-
-      {pending ? (
-        <>
-          <pre className="diff">{pending.next}</pre>
-          <div className="card-body toolbar">
-            <button
-              className="btn primary"
-              onClick={() =>
-                void io()
-                  .writeText(paths.agentToml, pending.next)
-                  .then(
-                    () => {
-                      setContent(pending.next)
-                      setPending(undefined)
-                    },
-                    (problem: unknown) => setError(messageOf(problem))
-                  )
-              }
-            >
-              {intl.formatMessage({ id: 'keys.agentVaults.writeButton' }, { label: pending.label })}
-            </button>
-            <button className="btn ghost" onClick={() => setPending(undefined)}>
-              <FormattedMessage id="keys.agentVaults.cancel" />
-            </button>
-          </div>
-        </>
-      ) : null}
-    </Card>
   )
 }
 

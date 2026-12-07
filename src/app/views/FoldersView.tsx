@@ -4,7 +4,6 @@ import { richTags } from '@i18n/rich'
 import { validateManifest } from '@lib/manifest'
 import type { Msg } from '@shared/message'
 import {
-  defaultProfile,
   findKey,
   folderRules,
   HOME_FOLDER,
@@ -15,7 +14,7 @@ import {
 import type { Check } from '@shared/types'
 import { useAppState } from '../AppState'
 import { Icon } from '../icons'
-import { Card, Empty, Field, Formatted, Notice, Segmented, Status, Toolbar } from '../ui'
+import { Card, Empty, Formatted, Notice, Status, Toolbar } from '../ui'
 import { FolderEditor } from './FolderEditor'
 
 interface PendingDelete {
@@ -50,7 +49,6 @@ export const FoldersView = (): ReactNode => {
   const validate = (candidate: Manifest): Msg[] => validateManifest(candidate).errors
 
   const rules = folderRules(manifest)
-  const fallback = defaultProfile(manifest)
 
   const commit = (): void => {
     if (!editing) return
@@ -167,8 +165,6 @@ export const FoldersView = (): ReactNode => {
           </div>
         </Notice>
       ))}
-
-      <Fallback manifest={manifest} fallback={fallback} onChange={onChange} />
 
       <p className="eyebrow">
         <FormattedMessage id="folders.rules.count" values={{ count: rules.length }} />
@@ -315,82 +311,6 @@ export const FoldersView = (): ReactNode => {
         )
       })}
     </>
-  )
-}
-
-const Fallback = ({
-  manifest,
-  fallback,
-  onChange
-}: {
-  manifest: Manifest
-  fallback: Profile | undefined
-  onChange: (manifest: Manifest) => void
-}): ReactNode => {
-  const intl = useIntl()
-  const withoutHome = (profiles: Profile[]): Profile[] =>
-    profiles
-      .map((profile) => ({
-        ...profile,
-        folders: profile.folders.filter(
-          (folder) => normalizeFolder(folder) !== normalizeFolder(HOME_FOLDER)
-        )
-      }))
-      .filter((profile) => profile.folders.length > 0)
-
-  const assign = (id: string): void => {
-    const profiles = withoutHome(manifest.profiles).map((profile) =>
-      profile.id === id ? { ...profile, folders: [HOME_FOLDER, ...profile.folders] } : profile
-    )
-    onChange({ ...manifest, profiles })
-  }
-
-  const noEmail = intl.formatMessage({ id: 'folders.noEmail' })
-
-  return (
-    <Card
-      title={intl.formatMessage({ id: 'folders.fallback.title' })}
-      icon="cog"
-      sub={intl.formatMessage({ id: 'folders.fallback.sub' })}
-    >
-      <div className="card-body">
-        <Field label={intl.formatMessage({ id: 'folders.fallback.behaviourLabel' })}>
-          <Segmented
-            value={fallback ? 'profile' : 'error'}
-            options={[
-              { value: 'error', label: intl.formatMessage({ id: 'folders.fallback.refuse' }) },
-              { value: 'profile', label: intl.formatMessage({ id: 'folders.fallback.useRule' }) }
-            ]}
-            onChange={(mode) => {
-              if (mode === 'error') onChange({ ...manifest, profiles: withoutHome(manifest.profiles) })
-              else {
-                const first = manifest.profiles[0]
-                if (first) assign(first.id)
-              }
-            }}
-          />
-          {fallback ? (
-            <select value={fallback.id} onChange={(event) => assign(event.target.value)}>
-              {manifest.profiles.map((profile) => (
-                <option key={profile.id} value={profile.id}>
-                  {profile.id} — {profile.email || noEmail}
-                </option>
-              ))}
-            </select>
-          ) : null}
-          <span className="faint">
-            {fallback ? (
-              <FormattedMessage
-                id="folders.fallback.assigned"
-                values={{ email: fallback.email || fallback.id }}
-              />
-            ) : (
-              <FormattedMessage id="folders.fallback.refused" />
-            )}
-          </span>
-        </Field>
-      </div>
-    </Card>
   )
 }
 

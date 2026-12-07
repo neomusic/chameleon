@@ -43,6 +43,8 @@ import refreshBasic from '@boxicons/core/svg/basic/bx-refresh-ccw-alt.svg?raw'
 import refreshFilled from '@boxicons/core/svg/filled/bx-refresh-ccw-alt.svg?raw'
 import downloadBasic from '@boxicons/core/svg/basic/bx-archive-arrow-down.svg?raw'
 import downloadFilled from '@boxicons/core/svg/filled/bx-archive-arrow-down.svg?raw'
+import globeBasic from '@boxicons/core/svg/basic/bx-globe.svg?raw'
+import globeFilled from '@boxicons/core/svg/filled/bx-globe.svg?raw'
 
 const SETS = {
   folder: [folderBasic, folderFilled],
@@ -66,7 +68,8 @@ const SETS = {
   mail: [mailBasic, mailFilled],
   cog: [cogBasic, cogFilled],
   refresh: [refreshBasic, refreshFilled],
-  download: [downloadBasic, downloadFilled]
+  download: [downloadBasic, downloadFilled],
+  globe: [globeBasic, globeFilled]
 } satisfies Record<string, [string, string]>
 
 export type IconName = keyof typeof SETS

@@ -4,7 +4,6 @@ import { Outlet, useLocation, useNavigate } from 'react-router'
 import { formatMsg } from '@shared/message'
 import { useAppState } from './AppState'
 import { Dock, type DockEntry } from './Dock'
-import { LocalePicker } from './LocalePicker'
 import { NAV } from './nav'
 import { Formatted, Notice, ToolbarSlot } from './ui'
 
@@ -37,7 +36,7 @@ export const Shell = (): ReactNode => {
         ['input', 'select', 'textarea'].includes(target.tagName.toLowerCase())
       if (typing) return
 
-      if (event.metaKey && event.key >= '1' && event.key <= '5') {
+      if (event.metaKey && event.key >= '1' && event.key <= '6') {
         const destination = NAV[Number(event.key) - 1]
         if (!destination) return
         event.preventDefault()
@@ -78,7 +77,6 @@ export const Shell = (): ReactNode => {
 
       <header className={lifted ? 'titlebar lifted' : 'titlebar'} data-tauri-drag-region>
         <h1 className="titlebar-title">{titleId ? intl.formatMessage({ id: titleId }) : null}</h1>
-        <LocalePicker />
         <div className="toolbar" ref={setSlot} />
       </header>
 

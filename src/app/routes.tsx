@@ -5,6 +5,7 @@ import { DoctorView } from './views/DoctorView'
 import { FoldersView } from './views/FoldersView'
 import { KeysView } from './views/KeysView'
 import { ReposView } from './views/ReposView'
+import { SettingsView } from './views/SettingsView'
 
 export const router = createHashRouter([
   {
@@ -17,6 +18,7 @@ export const router = createHashRouter([
       { path: 'repos', element: <ReposView /> },
       { path: 'doctor', element: <DoctorView /> },
       { path: 'changes', element: <ChangesView /> },
+      { path: 'settings', element: <SettingsView /> },
       { path: '*', element: <Navigate to="/folders" replace /> }
     ]
   }

@@ -1,5 +1,4 @@
 import en from './messages/en'
-import pseudo from './messages/pseudo'
 import type { MessageId } from './ids'
 
 export interface LocaleDef {
@@ -10,14 +9,7 @@ export interface LocaleDef {
 
 export const STORAGE_KEY = 'chameleon.locale'
 
-const isDev = Boolean((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV)
-
-const REGISTERED: LocaleDef[] = [
-  { code: 'en', nativeName: 'English', messages: en },
-  ...(isDev ? [{ code: 'en-XA', nativeName: 'Pseudo (en-XA)', messages: pseudo }] : [])
-]
-
-export const LOCALES: readonly LocaleDef[] = REGISTERED
+export const LOCALES: readonly LocaleDef[] = [{ code: 'en', nativeName: 'English', messages: en }]
 
 const findLocale = (code: string): LocaleDef | undefined => {
   return LOCALES.find((locale) => locale.code === code)
