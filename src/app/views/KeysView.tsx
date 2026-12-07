@@ -1,9 +1,13 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { createSshKey, listVaults, writePublicKey } from '@lib/onepassword'
-import { messageOf, type Msg } from '@shared/message'
-import type { ImportedKey } from '@shared/manifest'
-import type { AgentKey, DiskKey, OnePasswordState } from '@shared/types'
+import { UNDO_WINDOW_MS } from '@config/timeouts'
+import { messageOf } from '@shared/message'
+import type { Msg } from '@models/message'
+import { KeySource, type ImportedKey } from '@models/manifest'
+import { NoticeKind } from '@models/checks'
+import { SshKeyAlgorithm, type AgentKey, type DiskKey } from '@models/keys'
+import type { OnePasswordState } from '@models/onepassword'
 import { useAppState } from '../AppState'
 import { Icon, type IconName } from '../icons'
 import { Card, Empty, Field, Formatted, Notice, Rows } from '../ui'
@@ -13,8 +17,6 @@ interface PendingDelete {
   key: ImportedKey
   index: number
 }
-
-const UNDO_WINDOW_MS = 8000
 
 export const KeysView = (): ReactNode => {
   const intl = useIntl()
@@ -68,7 +70,7 @@ export const KeysView = (): ReactNode => {
       const path = await writePublicKey(file, `${key.type} ${key.blob}`, key.comment)
       const entry: ImportedKey = {
         label: key.comment,
-        source: '1password',
+        source: KeySource.OnePassword,
         publicKeyFile: path,
         fingerprint: key.fingerprint
       }
@@ -128,7 +130,7 @@ export const KeysView = (): ReactNode => {
                   </div>
                   <span className="chip">
                     <FormattedMessage
-                      id={key.source === '1password' ? 'keys.row.source.onePassword' : 'keys.row.source.onDisk'}
+                      id={key.source === KeySource.OnePassword ? 'keys.row.source.onePassword' : 'keys.row.source.onDisk'}
                     />
                   </span>
                   {users.length > 0 ? (
@@ -247,7 +249,7 @@ const OnePassword = ({
   const [done, setDone] = useState<string>()
   const [title, setTitle] = useState('')
   const [vault, setVault] = useState('')
-  const [type, setType] = useState<'Ed25519' | 'RSA4096'>('Ed25519')
+  const [type, setType] = useState<SshKeyAlgorithm>(SshKeyAlgorithm.Ed25519)
 
   if (state === undefined) return null
 
@@ -332,7 +334,7 @@ const OnePassword = ({
         <Field label={intl.formatMessage({ id: 'keys.onePassword.keyType.label' })}>
           <select
             value={type}
-            onChange={(event) => setType(event.target.value as 'Ed25519' | 'RSA4096')}
+            onChange={(event) => setType(event.target.value as SshKeyAlgorithm)}
           >
             <option value="Ed25519">{intl.formatMessage({ id: 'keys.onePassword.keyType.ed25519' })}</option>
             <option value="RSA4096">{intl.formatMessage({ id: 'keys.onePassword.keyType.rsa4096' })}</option>
@@ -381,7 +383,7 @@ const DiskKeys = ({ disk }: { disk: DiskKey[] }): ReactNode => {
   if (privates.length === 0) return null
 
   const tracked = privates.filter((key) => key.trackedInRepo)
-  const kind = tracked.length > 0 ? 'fail' : 'warn'
+  const kind = tracked.length > 0 ? NoticeKind.Fail : NoticeKind.Warn
 
   return (
     <Notice kind={kind}>

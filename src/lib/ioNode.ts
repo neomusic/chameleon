@@ -2,7 +2,9 @@ import { spawn } from 'node:child_process'
 import { access, mkdir, readdir, readFile, unlink, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname } from 'node:path'
-import type { DirEntry, Io, RunResult } from './io'
+import { COMMAND_TIMEOUT_MS, FETCH_TIMEOUT_MS } from '@config/timeouts'
+import type { DirEntry, RunResult } from '@models/io'
+import type { Io } from './io'
 
 const EXTRA_PATH = ['/opt/homebrew/bin', '/usr/local/bin', `${homedir()}/.local/bin`]
 
@@ -33,7 +35,7 @@ export const nodeIo: Io = {
   removeFile: (path) => unlink(path),
 
   run(command, args, options = {}) {
-    const { timeoutMs = 10_000, cwd, env } = options
+    const { timeoutMs = COMMAND_TIMEOUT_MS, cwd, env } = options
     const path = [
       ...EXTRA_PATH.filter((dir) => !(process.env.PATH ?? '').split(':').includes(dir)),
       ...(process.env.PATH ?? '').split(':')
@@ -78,7 +80,7 @@ export const nodeIo: Io = {
     })
   },
 
-  async fetchText(url, timeoutMs = 8_000) {
+  async fetchText(url, timeoutMs = FETCH_TIMEOUT_MS) {
     try {
       const response = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) })
       return response.ok ? await response.text() : undefined

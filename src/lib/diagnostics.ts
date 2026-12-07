@@ -1,6 +1,10 @@
-import { findKey, resolveProfile, type Manifest, type Profile } from '@shared/manifest'
-import type { Msg } from '@shared/message'
-import type { Check, CheckStatus } from '@shared/types'
+import { shake, tryit } from 'radash'
+import { SKIP_DIRS } from '@config/diagnostics'
+import { SSH_AUTH_CHECK_TIMEOUT_MS, SSH_QUICK_CHECK_TIMEOUT_MS } from '@config/timeouts'
+import { findKey, resolveProfile } from '@shared/manifest'
+import type { Msg } from '@models/message'
+import { KeySource, type Manifest, type Profile } from '@models/manifest'
+import { CheckStatus, type Check } from '@models/checks'
 import { enabledVaults, readAgentToml } from './agentToml'
 import { io } from './io'
 import { listAgentKeys, listDiskKeys } from './onepassword'
@@ -41,14 +45,14 @@ const make = (
   detail: Msg,
   extra: { fix?: Msg; profileId?: string } = {}
 ): Check => {
-  return {
+  return shake<'fix' | 'profileId', Check>({
     id,
     title,
     status,
     detail,
-    ...(extra.fix ? { fix: extra.fix } : {}),
-    ...(extra.profileId ? { profileId: extra.profileId } : {})
-  }
+    fix: extra.fix,
+    profileId: extra.profileId
+  })
 }
 
 const checkAlias = async (
@@ -60,7 +64,7 @@ const checkAlias = async (
 
   if (!findKey(manifest, profile.key)) {
     return {
-      check: make(id, title, 'warn', { id: 'check.alias.noKey.detail' }, {
+      check: make(id, title, CheckStatus.Warn, { id: 'check.alias.noKey.detail' }, {
         profileId: profile.id,
         fix: { id: 'check.alias.noKey.fix' }
       })
@@ -68,7 +72,7 @@ const checkAlias = async (
   }
   if (!profile.host) {
     return {
-      check: make(id, title, 'warn', { id: 'check.alias.noHost.detail' }, {
+      check: make(id, title, CheckStatus.Warn, { id: 'check.alias.noHost.detail' }, {
         profileId: profile.id,
         fix: { id: 'check.alias.noHost.fix' }
       })
@@ -76,14 +80,14 @@ const checkAlias = async (
   }
 
   const result = await io().run('ssh', ['-o', 'ConnectTimeout=10', '-T', `git@${profile.alias}`], {
-    timeoutMs: 25_000
+    timeoutMs: SSH_AUTH_CHECK_TIMEOUT_MS
   })
   const output = `${result.stdout}\n${result.stderr}`.trim()
   const account = parseAccount(output)
 
   if (account) {
     return {
-      check: make(id, title, 'ok', { id: 'check.alias.authenticated.detail', values: { account } }, {
+      check: make(id, title, CheckStatus.Ok, { id: 'check.alias.authenticated.detail', values: { account } }, {
         profileId: profile.id
       }),
       account
@@ -91,7 +95,7 @@ const checkAlias = async (
   }
   if (/Permission denied/i.test(output)) {
     return {
-      check: make(id, title, 'fail', { id: 'check.permissionDenied.detail' }, {
+      check: make(id, title, CheckStatus.Fail, { id: 'check.permissionDenied.detail' }, {
         profileId: profile.id,
         fix: { id: 'check.alias.permissionDenied.fix' }
       })
@@ -101,7 +105,7 @@ const checkAlias = async (
     check: make(
       id,
       title,
-      'skip',
+      CheckStatus.Skip,
       result.timedOut ? { id: 'check.timeout.detail' } : { id: 'check.alias.noOutput.detail' },
       { profileId: profile.id }
     )
@@ -109,7 +113,7 @@ const checkAlias = async (
 }
 
 const checkSingleKeyOffered = async (profile: Profile): Promise<Check> => {
-  const result = await io().run('ssh', ['-G', profile.alias], { timeoutMs: 8_000 })
+  const result = await io().run('ssh', ['-G', profile.alias], { timeoutMs: SSH_QUICK_CHECK_TIMEOUT_MS })
   const lines = result.stdout.split('\n')
   const files = lines.filter((line) => line.startsWith('identityfile ')).map((l) => l.slice(13))
   const only = lines.find((line) => line.startsWith('identitiesonly '))?.endsWith('yes') ?? false
@@ -118,7 +122,7 @@ const checkSingleKeyOffered = async (profile: Profile): Promise<Check> => {
   const title: Msg = { id: 'check.identitiesOnly.title' }
 
   if (!only) {
-    return make(id, title, 'fail', { id: 'check.identitiesOnly.off.detail' }, {
+    return make(id, title, CheckStatus.Fail, { id: 'check.identitiesOnly.off.detail' }, {
       profileId: profile.id,
       fix: { id: 'check.identitiesOnly.off.fix' }
     })
@@ -127,7 +131,7 @@ const checkSingleKeyOffered = async (profile: Profile): Promise<Check> => {
     return make(
       id,
       title,
-      'warn',
+      CheckStatus.Warn,
       { id: 'check.identitiesOnly.count.detail', values: { count: files.length } },
       { profileId: profile.id }
     )
@@ -135,7 +139,7 @@ const checkSingleKeyOffered = async (profile: Profile): Promise<Check> => {
   return make(
     id,
     title,
-    'ok',
+    CheckStatus.Ok,
     { id: 'check.identitiesOnly.ok.detail', values: { file: files[0] ?? '' } },
     { profileId: profile.id }
   )
@@ -143,24 +147,24 @@ const checkSingleKeyOffered = async (profile: Profile): Promise<Check> => {
 
 const checkHostLocked = async (host: string): Promise<Check> => {
   const result = await io().run('ssh', ['-o', 'ConnectTimeout=10', '-T', `git@${host}`], {
-    timeoutMs: 25_000
+    timeoutMs: SSH_AUTH_CHECK_TIMEOUT_MS
   })
   const output = `${result.stdout}\n${result.stderr}`
   const id = `locked:${host}`
   const title: Msg = { id: 'check.hostLocked.title', values: { host } }
 
   if (/Permission denied/i.test(output)) {
-    return make(id, title, 'ok', { id: 'check.hostLocked.ok.detail' })
+    return make(id, title, CheckStatus.Ok, { id: 'check.hostLocked.ok.detail' })
   }
   if (result.timedOut || output.trim() === '') {
-    return make(id, title, 'skip', { id: 'check.timeout.detail' })
+    return make(id, title, CheckStatus.Skip, { id: 'check.timeout.detail' })
   }
 
   const account = parseAccount(output)
   return make(
     id,
     title,
-    'fail',
+    CheckStatus.Fail,
     account
       ? { id: 'check.hostLocked.stillOffered.detail', values: { account } }
       : { id: 'check.hostLocked.unexpected.detail' },
@@ -187,7 +191,7 @@ const checkKeyRegistered = async (
     make(
       `auth-key:${profile.id}`,
       { id: 'check.authKey.title' },
-      authKeys === undefined ? 'skip' : authKeys.includes(blob) ? 'ok' : 'fail',
+      authKeys === undefined ? CheckStatus.Skip : authKeys.includes(blob) ? CheckStatus.Ok : CheckStatus.Fail,
       authKeys === undefined
         ? { id: 'check.authKey.unreachable.detail' }
         : authKeys.includes(blob)
@@ -198,7 +202,7 @@ const checkKeyRegistered = async (
     make(
       `signing-key:${profile.id}`,
       { id: 'check.signingKey.title' },
-      signing === undefined ? 'skip' : signingOk ? 'ok' : profile.signing ? 'fail' : 'warn',
+      signing === undefined ? CheckStatus.Skip : signingOk ? CheckStatus.Ok : profile.signing ? CheckStatus.Fail : CheckStatus.Warn,
       signing === undefined
         ? { id: 'check.signingKey.unreachable.detail' }
         : signingOk
@@ -215,7 +219,7 @@ const checkKeyRegistered = async (
 const checkAgentServesKeys = async (manifest: Manifest): Promise<Check[]> => {
   const used = manifest.profiles
     .map((profile) => ({ profile, key: findKey(manifest, profile.key) }))
-    .filter((pair) => pair.key?.source === '1password')
+    .filter((pair) => pair.key?.source === KeySource.OnePassword)
   if (used.length === 0) return []
 
   const served = new Set((await listAgentKeys()).map((key) => key.blob))
@@ -232,7 +236,7 @@ const checkAgentServesKeys = async (manifest: Manifest): Promise<Check[]> => {
         make(
           id,
           title,
-          'fail',
+          CheckStatus.Fail,
           { id: 'check.agentServes.unreadable.detail', values: { file: key?.publicKeyFile ?? '' } },
           { profileId: profile.id, fix: { id: 'check.agentServes.unreadable.fix' } }
         )
@@ -241,11 +245,11 @@ const checkAgentServesKeys = async (manifest: Manifest): Promise<Check[]> => {
     }
     checks.push(
       served.has(blob)
-        ? make(id, title, 'ok', { id: 'check.agentServes.ok.detail' }, { profileId: profile.id })
+        ? make(id, title, CheckStatus.Ok, { id: 'check.agentServes.ok.detail' }, { profileId: profile.id })
         : make(
             id,
             title,
-            'fail',
+            CheckStatus.Fail,
             {
               id: 'check.agentServes.notOffered.detail',
               values: { vaults: vaults.join(', ') || 'none' }
@@ -275,7 +279,7 @@ const checkFolderResolution = async (manifest: Manifest): Promise<Check[]> => {
     const dir = await findProbeRepo(manifest, profile)
     if (!dir) {
       checks.push(
-        make(id, title, 'skip', { id: 'check.folderResolution.noRepo.detail' }, {
+        make(id, title, CheckStatus.Skip, { id: 'check.folderResolution.noRepo.detail' }, {
           profileId: profile.id
         })
       )
@@ -288,7 +292,7 @@ const checkFolderResolution = async (manifest: Manifest): Promise<Check[]> => {
         make(
           id,
           title,
-          'fail',
+          CheckStatus.Fail,
           {
             id: 'check.folderResolution.mismatch.detail',
             values: { system, dir: contractHome(dir), email: profile.email }
@@ -305,14 +309,14 @@ const checkFolderResolution = async (manifest: Manifest): Promise<Check[]> => {
         ? make(
             id,
             title,
-            'ok',
+            CheckStatus.Ok,
             { id: 'check.folderResolution.ok.detail', values: { email: system, dir: contractHome(dir) } },
             { profileId: profile.id }
           )
         : make(
             id,
             title,
-            'fail',
+            CheckStatus.Fail,
             { id: 'check.folderResolution.towerMismatch.detail', values: { system, tower } },
             {
               profileId: profile.id,
@@ -334,8 +338,6 @@ const findProbeRepo = async (manifest: Manifest, profile: Profile): Promise<stri
   return undefined
 }
 
-const SKIP_DIRS = new Set(['node_modules', 'Library', 'Applications', 'OrbStack', 'vendor'])
-
 const findRepos = async (root: string, maxDepth: number): Promise<string[]> => {
   let frontier = [root]
 
@@ -348,13 +350,10 @@ const findRepos = async (root: string, maxDepth: number): Promise<string[]> => {
         found.push(dir)
         continue
       }
-      try {
-        for (const entry of await io().readDir(dir)) {
-          if (!entry.isDirectory || entry.name.startsWith('.') || SKIP_DIRS.has(entry.name)) continue
-          next.push(joinPath(dir, entry.name))
-        }
-      } catch {
-        continue
+      const [, dirEntries] = await tryit(() => io().readDir(dir))()
+      for (const entry of dirEntries ?? []) {
+        if (!entry.isDirectory || entry.name.startsWith('.') || SKIP_DIRS.has(entry.name)) continue
+        next.push(joinPath(dir, entry.name))
       }
     }
 
@@ -370,21 +369,21 @@ const checkTowerProfiles = async (): Promise<Check> => {
   const title: Msg = { id: 'check.towerProfiles.title' }
 
   if (!(await io().exists(paths.towerProfiles))) {
-    return make(id, title, 'skip', { id: 'check.towerProfiles.notInstalled.detail' })
+    return make(id, title, CheckStatus.Skip, { id: 'check.towerProfiles.notInstalled.detail' })
   }
 
   const result = await io().run('plutil', ['-convert', 'json', '-o', '-', paths.towerProfiles], {
-    timeoutMs: 8_000
+    timeoutMs: SSH_QUICK_CHECK_TIMEOUT_MS
   })
-  if (result.code !== 0) return make(id, title, 'skip', { id: 'check.towerProfiles.unreadable.detail' })
+  if (result.code !== 0) return make(id, title, CheckStatus.Skip, { id: 'check.towerProfiles.unreadable.detail' })
 
   try {
     const profiles = JSON.parse(result.stdout) as { title?: string; email?: string }[]
-    if (profiles.length === 0) return make(id, title, 'ok', { id: 'check.towerProfiles.none.detail' })
+    if (profiles.length === 0) return make(id, title, CheckStatus.Ok, { id: 'check.towerProfiles.none.detail' })
     return make(
       id,
       title,
-      'warn',
+      CheckStatus.Warn,
       {
         id: 'check.towerProfiles.list.detail',
         values: {
@@ -395,7 +394,7 @@ const checkTowerProfiles = async (): Promise<Check> => {
       { fix: { id: 'check.towerProfiles.list.fix' } }
     )
   } catch {
-    return make(id, title, 'skip', { id: 'check.towerProfiles.unexpectedFormat.detail' })
+    return make(id, title, CheckStatus.Skip, { id: 'check.towerProfiles.unexpectedFormat.detail' })
   }
 }
 
@@ -404,11 +403,11 @@ const checkPrivateKeysOnDisk = async (): Promise<Check> => {
   const title: Msg = { id: 'check.privateKeysOnDisk.title' }
   const privates = (await listDiskKeys()).filter((key) => key.isPrivate)
 
-  if (privates.length === 0) return make(id, title, 'ok', { id: 'check.privateKeysOnDisk.clean.detail' })
+  if (privates.length === 0) return make(id, title, CheckStatus.Ok, { id: 'check.privateKeysOnDisk.clean.detail' })
   return make(
     id,
     title,
-    'warn',
+    CheckStatus.Warn,
     { id: 'check.privateKeysOnDisk.list.detail', values: { paths: privates.map((key) => key.path).join(', ') } },
     { fix: { id: 'check.privateKeysOnDisk.fix' } }
   )
@@ -422,6 +421,6 @@ const parseAccount = (output: string): string | undefined => {
 }
 
 const gitEmailIn = async (gitBinary: string, dir: string): Promise<string> => {
-  const result = await io().run(gitBinary, ['-C', dir, 'config', 'user.email'], { timeoutMs: 8_000 })
+  const result = await io().run(gitBinary, ['-C', dir, 'config', 'user.email'], { timeoutMs: SSH_QUICK_CHECK_TIMEOUT_MS })
   return result.stdout.trim()
 }

@@ -1,9 +1,20 @@
 import { createTwoFilesPatch } from 'diff'
+import { alphabetical, tryit, unique } from 'radash'
 import { getIntl } from '@i18n/intl'
-import { formatMsg, LocalizedError, messageOf, type Msg } from '@shared/message'
-import { manifestSchema, msgFromIssue, type Manifest } from '@shared/manifest'
-import type { ApplyOutcome, BackupEntry, BackupIndex, FilePlan, GeneratePlan } from '@shared/types'
-import { absorbIncludeIfSections, absorbSshBlocks, type AbsorbResult } from './absorb'
+import { BACKUP_INDEX_FILE } from '@config/apply'
+import { formatMsg, LocalizedError, messageOf } from '@shared/message'
+import type { Msg } from '@models/message'
+import { msgFromIssue } from '@shared/manifest'
+import { manifestSchema, type Manifest } from '@models/manifest'
+import type {
+  ApplyOutcome,
+  BackupEntry,
+  BackupIndex,
+  FilePlan,
+  GeneratePlan
+} from '@models/apply'
+import type { AbsorbResult } from '@models/git'
+import { absorbIncludeIfSections, absorbSshBlocks } from './absorb'
 import { renderAllowedSigners } from './generate/allowedSigners'
 import { renderGitConfig } from './generate/gitConfig'
 import { renderIdentFile } from './generate/identFile'
@@ -22,8 +33,6 @@ import {
   paths
 } from './paths'
 import { basename, joinPath } from './pathutil'
-
-const INDEX_FILE = 'index.json'
 
 export const planFiles = async (input: Manifest): Promise<GeneratePlan> => {
   const blockers: Msg[] = []
@@ -58,10 +67,9 @@ export const planFiles = async (input: Manifest): Promise<GeneratePlan> => {
 
   const files: FilePlan[] = []
 
-  const ownedHosts = new Set<string>([
-    ...manifest.profiles.map((profile) => profile.alias),
-    ...manifest.lockedHosts
-  ])
+  const ownedHosts = new Set(
+    unique([...manifest.profiles.map((profile) => profile.alias), ...manifest.lockedHosts])
+  )
 
   try {
     files.push(
@@ -139,7 +147,7 @@ export const applyPlan = async (
   }
 
   const index: BackupIndex = { id, when: new Date().toISOString(), entries }
-  await io().writeText(joinPath(backupDir, INDEX_FILE), `${JSON.stringify(index, null, 2)}\n`)
+  await io().writeText(joinPath(backupDir, BACKUP_INDEX_FILE), `${JSON.stringify(index, null, 2)}\n`)
 
   const written: string[] = []
   for (const file of changed) {
@@ -157,27 +165,22 @@ export const applyPlan = async (
 }
 
 export const listBackups = async (): Promise<BackupIndex[]> => {
-  let dirs: string[]
-  try {
-    dirs = (await io().readDir(paths.backupsDir))
-      .filter((entry) => entry.isDirectory)
-      .map((entry) => entry.name)
-  } catch {
-    return []
-  }
+  const [, entries] = await tryit(() => io().readDir(paths.backupsDir))()
+  if (!entries) return []
+  const dirs = entries.filter((entry) => entry.isDirectory).map((entry) => entry.name)
 
   const found: BackupIndex[] = []
   for (const dir of dirs) {
     try {
-      const raw = await io().readText(joinPath(paths.backupsDir, dir, INDEX_FILE))
+      const raw = await io().readText(joinPath(paths.backupsDir, dir, BACKUP_INDEX_FILE))
       found.push(JSON.parse(raw) as BackupIndex)
     } catch {}
   }
-  return found.sort((a, b) => b.id.localeCompare(a.id))
+  return alphabetical(found, (entry) => entry.id, 'desc')
 }
 
 export const restoreBackup = async (id: string): Promise<{ restored: string[]; deleted: string[] }> => {
-  const raw = await io().readText(joinPath(paths.backupsDir, id, INDEX_FILE))
+  const raw = await io().readText(joinPath(paths.backupsDir, id, BACKUP_INDEX_FILE))
   const index = JSON.parse(raw) as BackupIndex
 
   const restored: string[] = []
@@ -264,21 +267,16 @@ const makePlan = (
 }
 
 const readOrEmpty = async (path: string): Promise<string> => {
-  try {
-    return await io().readText(path)
-  } catch {
-    return ''
-  }
+  const [, content] = await tryit(() => io().readText(path))()
+  return content ?? ''
 }
 
 const findOrphans = async (manifest: Manifest): Promise<string[]> => {
   const known = new Set(manifest.profiles.map((profile) => basename(identFile(profile.id))))
-  try {
-    const entries = (await io().readDir(paths.identDir)).map((entry) => entry.name)
-    return entries
-      .filter((entry) => /^ident-.*\.gitconfig$/.test(entry) && !known.has(entry))
-      .map((entry) => contractHome(`${paths.identDir}/${entry}`))
-  } catch {
-    return []
-  }
+  const [, dirEntries] = await tryit(() => io().readDir(paths.identDir))()
+  if (!dirEntries) return []
+  return dirEntries
+    .map((entry) => entry.name)
+    .filter((entry) => /^ident-.*\.gitconfig$/.test(entry) && !known.has(entry))
+    .map((entry) => contractHome(`${paths.identDir}/${entry}`))
 }

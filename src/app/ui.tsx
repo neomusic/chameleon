@@ -1,8 +1,10 @@
 import { createContext, useContext, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useIntl } from 'react-intl'
-import { formatMsg, type Msg } from '@shared/message'
-import type { CheckStatus } from '@shared/types'
+import { STATUS_ICON, STATUS_MESSAGE_ID } from '@config/status'
+import { formatMsg } from '@shared/message'
+import type { Msg } from '@models/message'
+import { NoticeKind, type CheckStatus } from '@models/checks'
 import { Icon, type IconName } from './icons'
 
 export const Formatted = ({ msg }: { msg: Msg }): ReactNode => {
@@ -58,20 +60,6 @@ export const Empty = ({ children }: { children: ReactNode }): ReactNode => {
   return <p className="empty">{children}</p>
 }
 
-const STATUS_ICON: Record<CheckStatus, IconName> = {
-  ok: 'check',
-  warn: 'warn',
-  fail: 'alert',
-  skip: 'info'
-}
-
-const STATUS_MESSAGE_ID = {
-  ok: 'status.ok',
-  warn: 'status.warn',
-  fail: 'status.fail',
-  skip: 'status.skip'
-} as const
-
 export const Status = ({ status, label }: { status: CheckStatus; label?: string }): ReactNode => {
   const intl = useIntl()
   const word = intl.formatMessage({ id: STATUS_MESSAGE_ID[status] })
@@ -85,13 +73,13 @@ export const Status = ({ status, label }: { status: CheckStatus; label?: string 
 }
 
 export const Notice = ({
-  kind = 'warn',
+  kind = NoticeKind.Warn,
   children
 }: {
-  kind?: 'ok' | 'warn' | 'fail'
+  kind?: NoticeKind
   children: ReactNode
 }): ReactNode => {
-  const icon: IconName = kind === 'fail' ? 'alert' : kind === 'ok' ? 'check' : 'warn'
+  const icon: IconName = kind === NoticeKind.Fail ? 'alert' : kind === NoticeKind.Ok ? 'check' : 'warn'
   return (
     <div className={`notice ${kind}`}>
       <Icon name={icon} size={16} />

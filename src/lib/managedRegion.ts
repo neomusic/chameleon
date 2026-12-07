@@ -1,10 +1,6 @@
+import { MARKER_BEGIN, MARKER_END } from '@config/paths'
 import { LocalizedError } from '@shared/message'
-import { MARKER_BEGIN, MARKER_END } from './paths'
-
-export interface SpliceResult {
-  content: string
-  replaced: boolean
-}
+import type { RegionSplit, SpliceResult } from '@models/git'
 
 // OpenSSH applies the first value it finds, so a new region goes before the
 // first `Host *` block if one exists, not appended at the end.
@@ -37,12 +33,6 @@ export const spliceManagedRegion = (original: string, block: string): SpliceResu
 
   const base = original.trimEnd()
   return { content: base ? `${base}\n\n${region}\n` : `${region}\n`, replaced: false }
-}
-
-export interface RegionSplit {
-  head: string
-  tail: string
-  hadRegion: boolean
 }
 
 // Absorption must only look at the parts of the file the user owns; running

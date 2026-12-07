@@ -1,17 +1,11 @@
+import { tryit, unique } from 'radash'
+import type { SshKeysEntry } from '@models/onepassword'
 import { io } from './io'
 import { paths } from './paths'
 
-export interface SshKeysEntry {
-  vault?: string
-  item?: string
-}
-
 export const readAgentToml = async (): Promise<string> => {
-  try {
-    return await io().readText(paths.agentToml)
-  } catch {
-    return ''
-  }
+  const [, content] = await tryit(() => io().readText(paths.agentToml))()
+  return content ?? ''
 }
 
 const parseEntries = (content: string): SshKeysEntry[] => {
@@ -42,13 +36,11 @@ const parseEntries = (content: string): SshKeysEntry[] => {
 }
 
 export const enabledVaults = (content: string): string[] => {
-  return [
-    ...new Set(
-      parseEntries(content)
-        .map((entry) => entry.vault)
-        .filter((vault): vault is string => vault !== undefined)
-    )
-  ]
+  return unique(
+    parseEntries(content)
+      .map((entry) => entry.vault)
+      .filter((vault): vault is string => vault !== undefined)
+  )
 }
 
 export const addVault = (content: string, vault: string): string => {

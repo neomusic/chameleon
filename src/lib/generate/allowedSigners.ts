@@ -1,4 +1,5 @@
-import { findKey, type Manifest } from '@shared/manifest'
+import { findKey } from '@shared/manifest'
+import type { Manifest } from '@models/manifest'
 import { readPublicKey } from '../publicKey'
 
 // namespaces="git" keeps a trusted key from being replayed outside git.

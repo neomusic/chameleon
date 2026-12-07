@@ -13,18 +13,14 @@ import { runChecks } from '@lib/diagnostics'
 import { importFromSystem } from '@lib/import'
 import { loadManifest, saveManifest } from '@lib/manifest'
 import { listAgentKeys, listDiskKeys, onePasswordState } from '@lib/onepassword'
-import { messageOf, type Msg } from '@shared/message'
-import type { Manifest, Profile } from '@shared/manifest'
-import type {
-  AgentKey,
-  ApplyOutcome,
-  BackupIndex,
-  Check,
-  DiskKey,
-  GeneratePlan,
-  OnePasswordState,
-  RepoScan
-} from '@shared/types'
+import { messageOf } from '@shared/message'
+import type { Msg } from '@models/message'
+import type { Manifest, Profile } from '@models/manifest'
+import type { ApplyOutcome, BackupIndex, GeneratePlan } from '@models/apply'
+import { CheckStatus, type Check } from '@models/checks'
+import type { AgentKey, DiskKey } from '@models/keys'
+import type { OnePasswordState } from '@models/onepassword'
+import type { RepoScan } from '@models/repo'
 
 export interface EditingState {
   index: number
@@ -201,7 +197,7 @@ export const AppStateProvider = ({ children }: { children: ReactNode }): ReactNo
   }, [])
 
   const changed = plan?.files.filter((file) => file.changed).length ?? 0
-  const failing = checks.filter((check) => check.status === 'fail').length
+  const failing = checks.filter((check) => check.status === CheckStatus.Fail).length
   const applyDisabled = (busy['apply'] ?? false) || changed === 0 || (plan?.blockers.length ?? 0) > 0
 
   const announcement: Msg | undefined = busy['scan']

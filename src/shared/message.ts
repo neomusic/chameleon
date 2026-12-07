@@ -1,16 +1,11 @@
 import type { IntlShape } from 'react-intl'
-import type { MessageId } from '@i18n/ids'
-
-export interface Msg {
-  id: MessageId
-  values?: Record<string, string | number | Msg>
-}
+import { mapValues } from 'radash'
+import type { Msg } from '@models/message'
 
 export const formatMsg = (intl: IntlShape, msg: Msg): string => {
-  const values: Record<string, string | number> = {}
-  for (const [key, value] of Object.entries(msg.values ?? {})) {
-    values[key] = typeof value === 'object' ? formatMsg(intl, value) : value
-  }
+  const values = mapValues(msg.values ?? {}, (value) =>
+    typeof value === 'object' ? formatMsg(intl, value) : value
+  )
   return intl.formatMessage({ id: msg.id }, values)
 }
 

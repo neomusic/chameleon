@@ -1,25 +1,9 @@
 import type { ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import type { MessageId } from '@i18n/ids'
-import type { CheckStatus } from '@shared/types'
+import { DOCTOR_GROUPS } from '@config/doctor'
 import { useAppState } from '../AppState'
 import { Icon } from '../icons'
 import { Card, Empty, Formatted, Rows, Status, Toolbar } from '../ui'
-
-const GROUPS: { status: CheckStatus; titleId: MessageId; subId: MessageId }[] = [
-  { status: 'fail', titleId: 'doctor.group.failing.title', subId: 'doctor.group.failing.sub' },
-  {
-    status: 'warn',
-    titleId: 'doctor.group.worthKnowing.title',
-    subId: 'doctor.group.worthKnowing.sub'
-  },
-  { status: 'ok', titleId: 'doctor.group.passing.title', subId: 'doctor.group.passing.sub' },
-  {
-    status: 'skip',
-    titleId: 'doctor.group.inconclusive.title',
-    subId: 'doctor.group.inconclusive.sub'
-  }
-]
 
 export const DoctorView = (): ReactNode => {
   const intl = useIntl()
@@ -40,7 +24,7 @@ export const DoctorView = (): ReactNode => {
           </Empty>
         </Card>
       ) : (
-        GROUPS.map((group) => {
+        DOCTOR_GROUPS.map((group) => {
           const rows = checks.filter((check) => check.status === group.status)
           if (rows.length === 0) return null
           return (

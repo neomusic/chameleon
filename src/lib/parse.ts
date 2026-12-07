@@ -1,8 +1,4 @@
-export interface GitConfigEntry {
-  section: string
-  key: string
-  value: string
-}
+import type { GitConfigEntry, SshHostBlock } from '@models/git'
 
 export const parseGitConfig = (content: string): GitConfigEntry[] => {
   const entries: GitConfigEntry[] = []
@@ -34,11 +30,6 @@ const parseSectionHeader = (header: string): string => {
     return `${quoted[1]}.${quoted[2]}`
   }
   return header.trim().toLowerCase()
-}
-
-export interface SshHostBlock {
-  patterns: string[]
-  options: Record<string, string>
 }
 
 export const parseSshConfig = (content: string): SshHostBlock[] => {

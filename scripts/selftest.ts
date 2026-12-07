@@ -12,7 +12,8 @@ import { validateManifest } from '../src/lib/manifest'
 import { listAgentKeys, listDiskKeys, onePasswordState } from '../src/lib/onepassword'
 import { contractHome, paths } from '../src/lib/paths'
 import { findKey, resolveProfile } from '../src/shared/manifest'
-import { formatMsg, type Msg } from '../src/shared/message'
+import { formatMsg } from '../src/shared/message'
+import type { Msg } from '../src/types/message'
 import { getIntl } from '../src/i18n/intl'
 
 const intl = getIntl()

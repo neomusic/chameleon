@@ -1,24 +1,16 @@
+import { tryit } from 'radash'
 import { getIntl } from '@i18n/intl'
-import { formatMsg, LocalizedError, type Msg } from '@shared/message'
-import { manifestSchema, msgFromIssue, type Manifest } from '@shared/manifest'
+import { DEFAULT_MANIFEST } from '@config/manifest'
+import { formatMsg, LocalizedError } from '@shared/message'
+import type { Msg } from '@models/message'
+import { msgFromIssue } from '@shared/manifest'
+import { manifestSchema, type LoadedManifest, type Manifest } from '@models/manifest'
 import { io } from './io'
 import { paths } from './paths'
 
-export interface LoadedManifest {
-  manifest: Manifest
-  path: string
-  existed: boolean
-}
-
-const EMPTY: Manifest = { version: 1, keys: [], profiles: [], lockedHosts: [] }
-
 export const loadManifest = async (): Promise<LoadedManifest> => {
-  let raw: string
-  try {
-    raw = await io().readText(paths.manifest)
-  } catch {
-    return { manifest: EMPTY, path: paths.manifest, existed: false }
-  }
+  const [, raw] = await tryit(() => io().readText(paths.manifest))()
+  if (raw === undefined) return { manifest: DEFAULT_MANIFEST, path: paths.manifest, existed: false }
 
   const parsed = manifestSchema.safeParse(JSON.parse(raw) as unknown)
   if (!parsed.success) {

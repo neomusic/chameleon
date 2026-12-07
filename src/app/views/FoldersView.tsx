@@ -2,16 +2,13 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { richTags } from '@i18n/rich'
 import { validateManifest } from '@lib/manifest'
-import type { Msg } from '@shared/message'
-import {
-  findKey,
-  folderRules,
-  HOME_FOLDER,
-  normalizeFolder,
-  type Manifest,
-  type Profile
-} from '@shared/manifest'
-import type { Check } from '@shared/types'
+import { DEFAULT_PROFILE_FOLDER, DEFAULT_PROFILE_HOST } from '@config/manifest'
+import { HOME_FOLDER } from '@config/paths'
+import { UNDO_WINDOW_MS } from '@config/timeouts'
+import type { Msg } from '@models/message'
+import { findKey, folderRules, normalizeFolder } from '@shared/manifest'
+import { CheckStatus, type Check } from '@models/checks'
+import type { Manifest, Profile } from '@models/manifest'
 import { useAppState } from '../AppState'
 import { Icon } from '../icons'
 import { Card, Empty, Formatted, Notice, Status, Toolbar } from '../ui'
@@ -22,8 +19,6 @@ interface PendingDelete {
   profile: Profile
   index: number
 }
-
-const UNDO_WINDOW_MS = 8000
 
 export const FoldersView = (): ReactNode => {
   const intl = useIntl()
@@ -287,7 +282,7 @@ export const FoldersView = (): ReactNode => {
               />
             ) : (
               own
-                .filter((check) => check.status === 'fail')
+                .filter((check) => check.status === CheckStatus.Fail)
                 .map((check) => (
                   <div className="row top fail" key={check.id}>
                     <Icon name="alert" size={15} className="fail" />
@@ -320,8 +315,8 @@ const blankProfile = (manifest: Manifest): Profile => {
     id: `rule-${n}`,
     name: manifest.profiles[0]?.name ?? '',
     email: '',
-    folders: ['~/dev/'],
-    host: 'github.com',
+    folders: [DEFAULT_PROFILE_FOLDER],
+    host: DEFAULT_PROFILE_HOST,
     alias: `github-${n}`,
     key: null,
     signing: false,
@@ -330,8 +325,8 @@ const blankProfile = (manifest: Manifest): Profile => {
 }
 
 const worstStatus = (checks: Check[]): Check['status'] => {
-  for (const status of ['fail', 'warn', 'ok'] as const) {
+  for (const status of [CheckStatus.Fail, CheckStatus.Warn, CheckStatus.Ok]) {
     if (checks.some((check) => check.status === status)) return status
   }
-  return 'skip'
+  return CheckStatus.Skip
 }

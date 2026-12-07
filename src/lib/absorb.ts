@@ -1,11 +1,8 @@
+import type { AbsorbResult } from '@models/git'
+
 // OpenSSH keeps the first matching Host block, git's [includeIf] keeps the
 // last, so a block the app owns has to be removed from outside the managed
 // region before that region is written, or the two would disagree silently.
-export interface AbsorbResult {
-  content: string
-  absorbed: string[]
-}
-
 export const absorbSshBlocks = (content: string, owned: Set<string>): AbsorbResult => {
   const lines = content.split('\n')
   const kept: string[] = []

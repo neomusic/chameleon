@@ -1,18 +1,15 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useIntl } from 'react-intl'
 import { useLocale } from '@i18n/provider'
-import { LOCALES } from '@i18n/locales'
 import { addVault, enabledVaults, readAgentToml, removeVault } from '@lib/agentToml'
 import { io } from '@lib/io'
 import { paths } from '@lib/paths'
-import {
-  defaultProfile,
-  HOME_FOLDER,
-  normalizeFolder,
-  type Manifest,
-  type Profile
-} from '@shared/manifest'
-import { messageOf, type Msg } from '@shared/message'
+import { LOCALES } from '@config/locale'
+import { HOME_FOLDER } from '@config/paths'
+import { defaultProfile, normalizeFolder } from '@shared/manifest'
+import type { Manifest, Profile } from '@models/manifest'
+import { messageOf } from '@shared/message'
+import type { Msg } from '@models/message'
 import { useAppState } from '../AppState'
 import { Icon } from '../icons'
 import { Card, Empty, Field, Formatted, Notice, Segmented } from '../ui'

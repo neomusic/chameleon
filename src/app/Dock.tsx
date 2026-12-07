@@ -4,30 +4,22 @@ import {
   useReducedMotion,
   useSpring,
   useTransform,
-  type MotionValue,
-  type SpringOptions
+  type MotionValue
 } from 'framer-motion'
 import { useRef, useState, type ReactNode } from 'react'
 import { useIntl } from 'react-intl'
 import { NavLink } from 'react-router'
-import { Icon, type IconName } from './icons'
-
-const SPRING: SpringOptions = { mass: 0.1, stiffness: 150, damping: 12 }
+import { DOCK_SIZE_DEFAULTS, DOCK_SPRING } from '@config/dock'
+import type { DockEntry } from '@models/dock'
+import { Icon } from './icons'
 
 const MotionNavLink = motion.create(NavLink)
 
-export interface DockEntry {
-  to: string
-  label: string
-  icon: IconName
-  badge?: { value: number; accent?: boolean }
-}
-
 export const Dock = ({
   items,
-  baseSize = 46,
-  magnified = 57,
-  reach = 150
+  baseSize = DOCK_SIZE_DEFAULTS.baseSize,
+  magnified = DOCK_SIZE_DEFAULTS.magnified,
+  reach = DOCK_SIZE_DEFAULTS.reach
 }: {
   items: DockEntry[]
   baseSize?: number
@@ -85,7 +77,7 @@ const DockButton = ({
 
   const size = useSpring(
     useTransform(offset, [-reach, 0, reach], [baseSize, magnified, baseSize]),
-    SPRING
+    DOCK_SPRING
   )
   const glyphScale = useTransform(size, [baseSize, magnified], [1, 1.175])
 

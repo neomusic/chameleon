@@ -1,11 +1,4 @@
-import type { MessageId } from '@i18n/ids'
-import type { IconName } from './icons'
-
-export interface NavItem {
-  path: string
-  labelId: MessageId
-  icon: IconName
-}
+import type { NavItem } from '@models/nav'
 
 export const NAV: readonly NavItem[] = [
   { path: '/folders', labelId: 'nav.folders', icon: 'folder' },

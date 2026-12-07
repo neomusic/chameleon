@@ -1,15 +1,20 @@
+import { tryit } from 'radash'
+import {
+  ONE_PASSWORD_ACCOUNT_LIST_TIMEOUT_MS,
+  ONE_PASSWORD_APPROVAL_TIMEOUT_MS,
+  SSH_ADD_LIST_TIMEOUT_MS
+} from '@config/timeouts'
 import { LocalizedError } from '@shared/message'
-import type { AgentKey, DiskKey, OnePasswordState } from '@shared/types'
+import { SshKeyAlgorithm, type AgentKey, type CreatedKey, type DiskKey } from '@models/keys'
+import { OnePasswordReason, type OnePasswordState } from '@models/onepassword'
 import { io } from './io'
 import { contractHome, expandHome, paths } from './paths'
 import { extname, joinPath } from './pathutil'
 import { fingerprintOf, readPublicKeyBlob } from './publicKey'
 
-const APPROVAL_TIMEOUT_MS = 120_000
-
 export const listAgentKeys = async (): Promise<AgentKey[]> => {
   const result = await io().run('ssh-add', ['-L'], {
-    timeoutMs: 5_000,
+    timeoutMs: SSH_ADD_LIST_TIMEOUT_MS,
     env: { SSH_AUTH_SOCK: expandHome(paths.onePasswordAgentSock) }
   })
   if (result.code !== 0) return []
@@ -29,17 +34,23 @@ export const listAgentKeys = async (): Promise<AgentKey[]> => {
 }
 
 export const onePasswordState = async (): Promise<OnePasswordState> => {
-  const accounts = await io().run('op', ['account', 'list', '--format=json'], { timeoutMs: 6_000 })
+  const accounts = await io().run('op', ['account', 'list', '--format=json'], {
+    timeoutMs: ONE_PASSWORD_ACCOUNT_LIST_TIMEOUT_MS
+  })
 
   if (accounts.code === null && /ENOENT|not found|No such file/i.test(accounts.stderr)) {
     return {
       available: false,
-      reason: 'not-installed',
+      reason: OnePasswordReason.NotInstalled,
       hint: { id: 'hint.onePassword.notInstalled' }
     }
   }
   if (accounts.timedOut) {
-    return { available: false, reason: 'timeout', hint: { id: 'hint.onePassword.timeout' } }
+    return {
+      available: false,
+      reason: OnePasswordReason.Timeout,
+      hint: { id: 'hint.onePassword.timeout' }
+    }
   }
 
   const parsed = parseJson<{ email?: string; url?: string }[]>(accounts.stdout) ?? []
@@ -47,7 +58,7 @@ export const onePasswordState = async (): Promise<OnePasswordState> => {
   if (accounts.code !== 0 || !first) {
     return {
       available: false,
-      reason: 'not-configured',
+      reason: OnePasswordReason.NotConfigured,
       hint: { id: 'hint.onePassword.notConfigured' }
     }
   }
@@ -60,17 +71,10 @@ export const listVaults = async (): Promise<string[]> => {
   return (parseJson<{ name: string }[]>(result) ?? []).map((vault) => vault.name)
 }
 
-export interface CreatedKey {
-  title: string
-  vault: string
-  publicKey: string
-  fingerprint: string
-}
-
 export const createSshKey = async (options: {
   title: string
   vault: string
-  type: 'Ed25519' | 'RSA4096'
+  type: SshKeyAlgorithm
 }): Promise<CreatedKey> => {
   const stdout = await privileged([
     'item',
@@ -81,7 +85,7 @@ export const createSshKey = async (options: {
     options.title,
     '--vault',
     options.vault,
-    `--ssh-generate-key=${options.type === 'Ed25519' ? 'ed25519' : 'rsa4096'}`,
+    `--ssh-generate-key=${options.type === SshKeyAlgorithm.Ed25519 ? 'ed25519' : 'rsa4096'}`,
     '--format',
     'json'
   ])
@@ -120,14 +124,9 @@ export const writePublicKey = async (
 }
 
 export const listDiskKeys = async (): Promise<DiskKey[]> => {
-  let names: string[]
-  try {
-    names = (await io().readDir(paths.sshDir))
-      .filter((entry) => !entry.isDirectory)
-      .map((entry) => entry.name)
-  } catch {
-    return []
-  }
+  const [, entries] = await tryit(() => io().readDir(paths.sshDir))()
+  if (!entries) return []
+  const names = entries.filter((entry) => !entry.isDirectory).map((entry) => entry.name)
 
   const found: DiskKey[] = []
   for (const name of names) {
@@ -154,7 +153,7 @@ export const listDiskKeys = async (): Promise<DiskKey[]> => {
 }
 
 const privileged = async (args: string[]): Promise<string> => {
-  const result = await io().run('op', args, { timeoutMs: APPROVAL_TIMEOUT_MS })
+  const result = await io().run('op', args, { timeoutMs: ONE_PASSWORD_APPROVAL_TIMEOUT_MS })
   if (result.timedOut) {
     throw new LocalizedError(
       { id: 'error.onePassword.approvalTimeout' },
@@ -174,17 +173,11 @@ const privileged = async (args: string[]): Promise<string> => {
 }
 
 const parseJson = <T>(raw: string): T | undefined => {
-  try {
-    return JSON.parse(raw) as T
-  } catch {
-    return undefined
-  }
+  const [, parsed] = tryit(() => JSON.parse(raw) as unknown)()
+  return parsed as T | undefined
 }
 
 const readHead = async (path: string): Promise<string> => {
-  try {
-    return (await io().readText(path)).slice(0, 64)
-  } catch {
-    return ''
-  }
+  const [, text] = await tryit(() => io().readText(path))()
+  return text?.slice(0, 64) ?? ''
 }

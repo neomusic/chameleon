@@ -8,7 +8,9 @@ export default defineConfig({
     alias: {
       '@shared': resolve(import.meta.dirname, 'src/shared'),
       '@lib': resolve(import.meta.dirname, 'src/lib'),
-      '@i18n': resolve(import.meta.dirname, 'src/i18n')
+      '@i18n': resolve(import.meta.dirname, 'src/i18n'),
+      '@models': resolve(import.meta.dirname, 'src/types'),
+      '@config': resolve(import.meta.dirname, 'src/config')
     }
   },
   // Tauri drives the dev server, so the port has to be fixed and failing to

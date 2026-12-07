@@ -1,17 +1,15 @@
-import type { Msg } from '@shared/message'
-import type { ImportedKey, Manifest, Profile } from '@shared/manifest'
-import type { AgentKey } from '@shared/types'
+import { tryit, unique } from 'radash'
+import type { Msg } from '@models/message'
+import { KeySource, type ImportedKey, type Profile } from '@models/manifest'
+import type { AgentKey } from '@models/keys'
+import type { ImportResult } from '@models/import'
+import type { GitConfigEntry, SshHostBlock } from '@models/git'
 import { io } from './io'
 import { listAgentKeys } from './onepassword'
-import { parseGitConfig, parseSshConfig, type GitConfigEntry, type SshHostBlock } from './parse'
+import { parseGitConfig, parseSshConfig } from './parse'
 import { contractHome, expandHome, paths } from './paths'
 import { basename } from './pathutil'
 import { readPublicKeyBlob } from './publicKey'
-
-export interface ImportResult {
-  manifest: Manifest
-  notes: Msg[]
-}
 
 export const importFromSystem = async (): Promise<ImportResult> => {
   const notes: Msg[] = []
@@ -141,13 +139,13 @@ const importKey = async (
   const key: ImportedKey = agentBacked
     ? {
         label: match?.comment ?? basename(file).replace(/^id_|\.pub$/g, ''),
-        source: '1password',
+        source: KeySource.OnePassword,
         publicKeyFile: contractHome(file),
         ...(match ? { fingerprint: match.fingerprint } : {})
       }
     : {
         label: basename(file),
-        source: 'file',
+        source: KeySource.File,
         publicKeyFile: contractHome(`${file}.pub`),
         privateKeyFile: contractHome(file)
       }
@@ -157,20 +155,14 @@ const importKey = async (
 }
 
 const findLockedHosts = (blocks: SshHostBlock[], aliases: Set<string>): string[] => {
-  const locked = new Set<string>()
-  for (const block of blocks) {
-    if (block.options['identityfile'] !== 'none') continue
-    for (const pattern of block.patterns) {
-      if (!/[*?]/.test(pattern) && !aliases.has(pattern)) locked.add(pattern)
-    }
-  }
-  return [...locked]
+  const locked = blocks
+    .filter((block) => block.options['identityfile'] === 'none')
+    .flatMap((block) => block.patterns)
+    .filter((pattern) => !/[*?]/.test(pattern) && !aliases.has(pattern))
+  return unique(locked)
 }
 
 const read = async (path: string): Promise<string> => {
-  try {
-    return await io().readText(path)
-  } catch {
-    return ''
-  }
+  const [, content] = await tryit(() => io().readText(path))()
+  return content ?? ''
 }

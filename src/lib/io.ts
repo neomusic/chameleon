@@ -1,14 +1,4 @@
-export interface RunResult {
-  code: number | null
-  stdout: string
-  stderr: string
-  timedOut: boolean
-}
-
-export interface DirEntry {
-  name: string
-  isDirectory: boolean
-}
+import type { DirEntry, RunResult } from '@models/io'
 
 export interface Io {
   homeDir(): Promise<string>

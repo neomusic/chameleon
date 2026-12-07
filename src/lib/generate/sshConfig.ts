@@ -1,4 +1,5 @@
-import { findKey, type Manifest, type Profile } from '@shared/manifest'
+import { findKey } from '@shared/manifest'
+import { KeySource, type Manifest, type Profile } from '@models/manifest'
 import { contractHome, paths } from '../paths'
 
 // IdentitiesOnly yes is on every block: without it the agent offers every
@@ -27,7 +28,7 @@ const renderHost = (manifest: Manifest, profile: Profile): string => {
     return lines.join('\n')
   }
 
-  if (key.source === '1password') {
+  if (key.source === KeySource.OnePassword) {
     lines.push(`    IdentityFile ${contractHome(key.publicKeyFile)}`)
     lines.push('    IdentitiesOnly yes')
     lines.push(`    IdentityAgent "${contractHome(paths.onePasswordAgentSock)}"`)

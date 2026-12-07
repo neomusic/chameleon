@@ -1,53 +1,48 @@
+import { ABSOLUTE_PATHS, RELATIVE_PATHS } from '@config/paths'
 import { LocalizedError } from '@shared/message'
 import { homeDir } from './io'
 import { joinPath, normalizePath } from './pathutil'
 
-export const MARKER_BEGIN = '# >>> chameleon:begin - generated, do not edit by hand >>>'
-export const MARKER_END = '# <<< chameleon:end <<<'
-
 // Getters, not constants: the home directory is only known after initIo().
 export const paths = {
   get manifest(): string {
-    return joinPath(homeDir(), '.config/chameleon/identities.json')
+    return joinPath(homeDir(), RELATIVE_PATHS.manifest)
   },
   get backupsDir(): string {
-    return joinPath(homeDir(), '.config/chameleon/backups')
+    return joinPath(homeDir(), RELATIVE_PATHS.backupsDir)
   },
   get gitconfig(): string {
-    return joinPath(homeDir(), '.gitconfig')
+    return joinPath(homeDir(), RELATIVE_PATHS.gitconfig)
   },
   get sshConfig(): string {
-    return joinPath(homeDir(), '.ssh/config')
+    return joinPath(homeDir(), RELATIVE_PATHS.sshConfig)
   },
   get sshDir(): string {
-    return joinPath(homeDir(), '.ssh')
+    return joinPath(homeDir(), RELATIVE_PATHS.sshDir)
   },
   get allowedSigners(): string {
-    return joinPath(homeDir(), '.ssh/allowed_signers')
+    return joinPath(homeDir(), RELATIVE_PATHS.allowedSigners)
   },
   get identDir(): string {
-    return joinPath(homeDir(), '.config/git')
+    return joinPath(homeDir(), RELATIVE_PATHS.identDir)
   },
   get agentToml(): string {
-    return joinPath(homeDir(), '.config/1Password/ssh/agent.toml')
+    return joinPath(homeDir(), RELATIVE_PATHS.agentToml)
   },
   get onePasswordAgentSock(): string {
-    return joinPath(homeDir(), 'Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock')
+    return joinPath(homeDir(), RELATIVE_PATHS.onePasswordAgentSock)
   },
   get onePasswordSigner(): string {
-    return '/Applications/1Password.app/Contents/MacOS/op-ssh-sign'
+    return ABSOLUTE_PATHS.onePasswordSigner
   },
   get towerGit(): string {
-    return '/Applications/Tower.app/Contents/Resources/git/bin/git'
+    return ABSOLUTE_PATHS.towerGit
   },
   get towerProfiles(): string {
-    return joinPath(
-      homeDir(),
-      'Library/Application Support/com.fournova.Tower3/git-user-profiles.plist'
-    )
+    return joinPath(homeDir(), RELATIVE_PATHS.towerProfiles)
   },
   get identityCli(): string {
-    return joinPath(homeDir(), '.local/bin/git-identity')
+    return joinPath(homeDir(), RELATIVE_PATHS.identityCli)
   }
 }
 

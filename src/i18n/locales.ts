@@ -1,15 +1,8 @@
-import en from './messages/en'
+import { tryit } from 'radash'
+import { LOCALES, STORAGE_KEY } from '@config/locale'
+import type { LocaleDef } from '@models/locale'
 import type { MessageId } from './ids'
-
-export interface LocaleDef {
-  code: string
-  nativeName: string
-  messages: Record<MessageId, string>
-}
-
-export const STORAGE_KEY = 'chameleon.locale'
-
-export const LOCALES: readonly LocaleDef[] = [{ code: 'en', nativeName: 'English', messages: en }]
+import en from './messages/en'
 
 const findLocale = (code: string): LocaleDef | undefined => {
   return LOCALES.find((locale) => locale.code === code)
@@ -20,12 +13,8 @@ export const messagesFor = (code: string): Record<MessageId, string> => {
 }
 
 export const resolveLocale = (): string => {
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY)
-    if (stored && findLocale(stored)) return stored
-  } catch {
-    // ignore
-  }
+  const [, stored] = tryit(() => localStorage.getItem(STORAGE_KEY))()
+  if (stored && findLocale(stored)) return stored
 
   const system = typeof navigator === 'undefined' ? undefined : navigator.language
   if (system) {

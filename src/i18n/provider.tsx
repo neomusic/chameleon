@@ -7,8 +7,10 @@ import {
   useState,
   type ReactNode
 } from 'react'
+import { tryit } from 'radash'
 import { IntlProvider } from 'react-intl'
-import { messagesFor, resolveLocale, STORAGE_KEY } from './locales'
+import { STORAGE_KEY } from '@config/locale'
+import { messagesFor, resolveLocale } from './locales'
 
 interface LocaleContextValue {
   locale: string
@@ -28,11 +30,7 @@ export const I18nProvider = ({ children }: { children: ReactNode }): ReactNode =
 
   const setLocale = useCallback((code: string) => {
     setLocaleState(code)
-    try {
-      localStorage.setItem(STORAGE_KEY, code)
-    } catch {
-      // ignore
-    }
+    tryit(() => localStorage.setItem(STORAGE_KEY, code))()
   }, [])
 
   useEffect(() => {

@@ -1,3 +1,4 @@
+import { mapValues } from 'radash'
 import en from './en'
 
 const ACCENTS: Record<string, string> = {
@@ -77,8 +78,6 @@ const pseudoizeMessage = (message: string): string => {
   return result
 }
 
-const pseudo: Record<keyof typeof en, string> = Object.fromEntries(
-  Object.entries(en).map(([id, message]) => [id, pseudoizeMessage(message)])
-) as Record<keyof typeof en, string>
+const pseudo: Record<keyof typeof en, string> = mapValues(en, pseudoizeMessage)
 
 export default pseudo

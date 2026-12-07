@@ -1,4 +1,5 @@
-import { findKey, type Manifest, type Profile } from '@shared/manifest'
+import { findKey } from '@shared/manifest'
+import { KeySource, type Manifest, type Profile } from '@models/manifest'
 import { contractHome, paths } from '../paths'
 
 // The signer is derived, not asked: op-ssh-sign only signs with keys held in
@@ -6,7 +7,7 @@ import { contractHome, paths } from '../paths'
 export const renderIdentFile = (manifest: Manifest, profile: Profile): string => {
   const key = findKey(manifest, profile.key)
   const signingKey =
-    key?.source === '1password' ? key.publicKeyFile : (key?.privateKeyFile ?? key?.publicKeyFile)
+    key?.source === KeySource.OnePassword ? key.publicKeyFile : (key?.privateKeyFile ?? key?.publicKeyFile)
   const signs = profile.signing && signingKey !== undefined
 
   const lines = [
@@ -30,7 +31,7 @@ export const renderIdentFile = (manifest: Manifest, profile: Profile): string =>
   if (signs) {
     lines.push('', '[gpg "ssh"]')
     lines.push(
-      key?.source === '1password'
+      key?.source === KeySource.OnePassword
         ? `\tprogram = ${paths.onePasswordSigner}`
         : '\tprogram = ssh-keygen'
     )

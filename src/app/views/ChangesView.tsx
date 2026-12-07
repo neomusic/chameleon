@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { richTags } from '@i18n/rich'
-import type { BackupIndex, FilePlan, GeneratePlan } from '@shared/types'
+import type { BackupIndex, FilePlan, GeneratePlan } from '@models/apply'
 import { useAppState } from '../AppState'
 import { Icon } from '../icons'
 import { Card, Diff, Empty, Formatted, Notice, Rows, short, Switch, Toolbar } from '../ui'

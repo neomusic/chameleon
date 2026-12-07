@@ -1,4 +1,5 @@
-import { defaultProfile, type Manifest } from '@shared/manifest'
+import { defaultProfile } from '@shared/manifest'
+import type { Manifest } from '@models/manifest'
 import { contractHome, identFile } from '../paths'
 
 // Trailing slash makes a rule recursive; order is the precedence (git applies

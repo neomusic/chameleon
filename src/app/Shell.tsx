@@ -1,10 +1,11 @@
 import { useEffect, useState, type ReactNode, type UIEvent } from 'react'
 import { useIntl } from 'react-intl'
 import { Outlet, useLocation, useNavigate } from 'react-router'
+import { NAV } from '@config/nav'
 import { formatMsg } from '@shared/message'
+import type { DockEntry } from '@models/dock'
 import { useAppState } from './AppState'
-import { Dock, type DockEntry } from './Dock'
-import { NAV } from './nav'
+import { Dock } from './Dock'
 import { Formatted, Notice, ToolbarSlot } from './ui'
 
 export const Shell = (): ReactNode => {

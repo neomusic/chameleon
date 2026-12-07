@@ -1,5 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
-import type { DirEntry, Io, RunResult } from './io'
+import { COMMAND_TIMEOUT_MS, FETCH_TIMEOUT_MS } from '@config/timeouts'
+import type { DirEntry, RunResult } from '@models/io'
+import type { Io } from './io'
 
 export const tauriIo: Io = {
   homeDir: () => invoke<string>('home_dir'),
@@ -12,11 +14,11 @@ export const tauriIo: Io = {
     invoke<RunResult>('run_command', {
       command,
       args,
-      timeoutMs: options.timeoutMs ?? 10_000,
+      timeoutMs: options.timeoutMs ?? COMMAND_TIMEOUT_MS,
       cwd: options.cwd ?? null,
       env: options.env ?? null
     }),
-  async fetchText(url, timeoutMs = 8_000) {
+  async fetchText(url, timeoutMs = FETCH_TIMEOUT_MS) {
     try {
       const response = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) })
       return response.ok ? await response.text() : undefined

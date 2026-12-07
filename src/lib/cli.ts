@@ -1,5 +1,6 @@
+import { CLI_SCAN_TIMEOUT_MS } from '@config/timeouts'
 import { LocalizedError } from '@shared/message'
-import type { RepoScan } from '@shared/types'
+import type { RepoScan } from '@models/repo'
 import { io } from './io'
 import { contractHome, paths } from './paths'
 
@@ -13,7 +14,7 @@ const cliFailed = (code: number | null, stderr: string): LocalizedError => {
 }
 
 export const scanRepos = async (): Promise<RepoScan> => {
-  const result = await io().run(paths.identityCli, ['--json'], { timeoutMs: 120_000 })
+  const result = await io().run(paths.identityCli, ['--json'], { timeoutMs: CLI_SCAN_TIMEOUT_MS })
 
   if (result.timedOut) {
     throw new LocalizedError(
@@ -35,7 +36,7 @@ export const scanRepos = async (): Promise<RepoScan> => {
 
 export const alignRepos = async (options: { locals: boolean }): Promise<string> => {
   const args = options.locals ? ['--apply', '--locals'] : ['--apply']
-  const result = await io().run(paths.identityCli, args, { timeoutMs: 120_000 })
+  const result = await io().run(paths.identityCli, args, { timeoutMs: CLI_SCAN_TIMEOUT_MS })
 
   if (result.timedOut) {
     throw new LocalizedError({ id: 'error.cli.applyTimeout' }, 'git-identity took too long to apply')

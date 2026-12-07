@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { richTags } from '@i18n/rich'
-import type { Manifest, Profile } from '@shared/manifest'
-import type { Msg } from '@shared/message'
+import type { Manifest, Profile } from '@models/manifest'
+import type { Msg } from '@models/message'
 import { Icon } from '../icons'
 import { Field, Formatted, Notice, Switch } from '../ui'
 

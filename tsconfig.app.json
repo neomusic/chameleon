@@ -19,7 +19,9 @@
     "paths": {
       "@shared/*": ["src/shared/*"],
       "@lib/*": ["src/lib/*"],
-      "@i18n/*": ["src/i18n/*"]
+      "@i18n/*": ["src/i18n/*"],
+      "@models/*": ["src/types/*"],
+      "@config/*": ["src/config/*"]
     }
   },
   "include": ["src/**/*"]
